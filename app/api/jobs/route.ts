@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { requireApiSession } from "@/lib/auth/server";
 import { computeDashboardStats, syncAllJobs } from "@/lib/jobs-sync";
 import {
   parseSearchQuery,
@@ -49,6 +50,9 @@ function matchesDateFilter(postedAt: string, filter?: string): boolean {
 }
 
 export async function GET(req: NextRequest) {
+  const unauthorized = await requireApiSession();
+  if (unauthorized) return unauthorized;
+
   try {
     const rawParams = Object.fromEntries(req.nextUrl.searchParams.entries());
     const parsed = querySchema.safeParse(rawParams);

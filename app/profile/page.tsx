@@ -205,7 +205,10 @@ export default function ProfilePage() {
                 Preview PDF
               </Button>
             </a>
-            <a href={profile.resumeUrl} download={profile.resumeFileName}>
+            <a
+              href={`${profile.resumeUrl}${profile.resumeUrl.includes("?") ? "&" : "?"}download=1`}
+              download={profile.resumeFileName}
+            >
               <Button size="sm">
                 <Download className="h-3.5 w-3.5" />
                 Download Resume

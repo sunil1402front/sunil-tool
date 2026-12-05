@@ -13,7 +13,7 @@ export const DEFAULT_USER_PROFILE: UserProfile = {
   linkedinUrl: "https://linkedin.com/in/sunil-suthar",
   githubUrl: "https://github.com/Sunil1402front",
   portfolioUrl: "https://sunilsuthar.in",
-  resumeUrl: "/Sunil_Suthar_Frontend_Developer_Resume.pdf",
+  resumeUrl: "/api/resume",
   resumeFileName: "Sunil_Suthar_Frontend_Developer_Resume.pdf",
   currentCompany: "JOJO App Pvt. Ltd.",
   education: "B.Tech in Computer Engineering (Silver Oak Institute of Engineering and Technology, 2023, CGPA: 9.23)",

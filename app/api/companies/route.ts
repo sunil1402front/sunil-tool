@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { requireApiSession } from "@/lib/auth/server";
 import { syncAllJobs } from "@/lib/jobs-sync";
 import {
   getAllManagedCompanies,
@@ -26,6 +27,9 @@ const companySchema = z.object({
 });
 
 export async function GET() {
+  const unauthorized = await requireApiSession();
+  if (unauthorized) return unauthorized;
+
   const { jobs, lastSyncedAt } = await syncAllJobs();
     const companies = getAllManagedCompanies().map((c) => {
       const companyJobs = jobs.filter(
@@ -55,6 +59,9 @@ export async function GET() {
   }
 
 export async function POST(req: NextRequest) {
+    const unauthorized = await requireApiSession();
+    if (unauthorized) return unauthorized;
+
     try {
       const body = await req.json();
       const parsed = companySchema.safeParse(body);
@@ -82,6 +89,9 @@ export async function POST(req: NextRequest) {
   }
 
   export async function PATCH(req: NextRequest) {
+    const unauthorized = await requireApiSession();
+    if (unauthorized) return unauthorized;
+
     try {
       const body = (await req.json()) as {
         action?: string;
@@ -118,6 +128,9 @@ export async function POST(req: NextRequest) {
   }
 
   export async function DELETE(req: NextRequest) {
+    const unauthorized = await requireApiSession();
+    if (unauthorized) return unauthorized;
+
     const slug = req.nextUrl.searchParams.get("slug");
     if (!slug) {
       return NextResponse.json({ error: "slug is required" }, { status: 400 });

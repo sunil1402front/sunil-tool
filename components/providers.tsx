@@ -56,6 +56,8 @@ interface AppStoreContextValue {
   recordSearch: (query: string) => void;
   hydrated: boolean;
   showToast: (message: string, variant?: ToastVariant, dedupKey?: string) => void;
+  authUsername: string;
+  logout: () => Promise<void>;
 }
 
 const AppStoreContext = createContext<AppStoreContextValue | null>(null);
@@ -102,7 +104,13 @@ function safeLoad<T>(key: string, fallback: T): T {
   }
 }
 
-export function Providers({ children }: { children: React.ReactNode }) {
+export function Providers({
+  children,
+  authUsername,
+}: {
+  children: React.ReactNode;
+  authUsername: string;
+}) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -158,6 +166,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
       {}
     );
     const mergedProfile = { ...DEFAULT_USER_PROFILE, ...storedProfile };
+    if (
+      !mergedProfile.resumeUrl ||
+      mergedProfile.resumeUrl.endsWith(".pdf")
+    ) {
+      mergedProfile.resumeUrl = DEFAULT_USER_PROFILE.resumeUrl;
+    }
     setProfile(mergedProfile);
     setCookie("devjobs_candidate", mergedProfile.name);
     setCookie("devjobs_preferred_location", mergedProfile.preferredLocation);
@@ -359,6 +373,17 @@ export function Providers({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const logout = async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // redirect to login regardless
+    } finally {
+      queryClient.clear();
+      window.location.replace("/login");
+    }
+  };
+
   return (
     <QueryClientProvider client={queryClient}>
       <AppStoreContext.Provider
@@ -385,6 +410,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
           recordSearch,
           hydrated,
           showToast,
+          authUsername,
+          logout,
         }}
       >
         {children}

@@ -131,7 +131,10 @@ ${profile.phone} | ${profile.email}`;
                 Preview
               </Button>
             </a>
-            <a href={profile.resumeUrl} download={profile.resumeFileName}>
+            <a
+              href={`${profile.resumeUrl}${profile.resumeUrl.includes("?") ? "&" : "?"}download=1`}
+              download={profile.resumeFileName}
+            >
               <Button variant="secondary" size="sm">
                 <Download className="h-3.5 w-3.5" />
                 Download CV

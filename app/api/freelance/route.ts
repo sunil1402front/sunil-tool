@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireApiSession } from "@/lib/auth/server";
 import {
   EXTERNAL_FREELANCE_PLATFORMS,
   fetchFreelancerProjects,
 } from "@/lib/adapters/freelancer";
 
 export async function GET(req: NextRequest) {
+  const unauthorized = await requireApiSession();
+  if (unauthorized) return unauthorized;
   const q = req.nextUrl.searchParams.get("q") || "react nextjs frontend typescript";
   const budgetType = req.nextUrl.searchParams.get("budgetType") || "all";
   const minBudget = Number(req.nextUrl.searchParams.get("minBudget") || "0");

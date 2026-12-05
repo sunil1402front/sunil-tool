@@ -14,6 +14,7 @@ import {
   Globe2,
   Laptop,
   LayoutDashboard,
+  LogOut,
   MapPin,
   Menu,
   Moon,
@@ -55,6 +56,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     markAllNotificationsRead,
     profile,
     hydrated,
+    authUsername,
+    logout,
   } = useAppStore();
 
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -62,6 +65,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [globalQuery, setGlobalQuery] = useState("");
   const [quickLocation, setQuickLocation] = useState("all");
   const [notifOpen, setNotifOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    await logout();
+  };
 
   const unreadCount = hydrated ? notifications.filter((n) => !n.read).length : 0;
 
@@ -166,7 +175,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        <div className="border-t border-[#F3E8DD] p-3 dark:border-stone-800">
+        <div className="space-y-2 border-t border-[#F3E8DD] p-3 dark:border-stone-800">
           <Link
             href="/profile"
             title={isCollapsed ? profile.name : undefined}
@@ -188,11 +197,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   {profile.name}
                 </div>
                 <div className="truncate text-[10px] text-[#78716C]">
-                  Profile &amp; CV Kit
+                  {authUsername ? `Signed in • ${authUsername}` : "Profile & CV Kit"}
                 </div>
               </div>
             )}
           </Link>
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={loggingOut}
+            title={isCollapsed ? "Logout" : undefined}
+            className={cn(
+              "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-[#78716C] transition-colors hover:bg-red-50 hover:text-red-700 disabled:opacity-50 dark:text-stone-400 dark:hover:bg-red-950/30 dark:hover:text-red-300 cursor-pointer",
+              isCollapsed && "justify-center"
+            )}
+          >
+            <LogOut className="h-4 w-4 shrink-0" />
+            {!isCollapsed && <span>{loggingOut ? "Signing out..." : "Logout"}</span>}
+          </button>
         </div>
       </div>
     );
@@ -361,6 +383,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {profile.name}
               </Button>
             </Link>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleLogout}
+              loading={loggingOut}
+              aria-label="Logout"
+              title="Sign out"
+              className="text-[#78716C] hover:text-red-700 dark:text-stone-300 dark:hover:text-red-300"
+            >
+              {!loggingOut && <LogOut className="h-3.5 w-3.5" />}
+              <span className="hidden sm:inline">Logout</span>
+            </Button>
           </div>
         </header>
 

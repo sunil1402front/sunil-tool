@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireApiSession } from "@/lib/auth/server";
 import {
   computeDashboardStats,
   getSyncLogs,
@@ -9,6 +10,9 @@ import {
 import { ATS_PROVIDERS_REGISTRY } from "@/lib/job-sources/ats/providers-registry";
 
 export async function GET() {
+  const unauthorized = await requireApiSession();
+  if (unauthorized) return unauthorized;
+
   const { jobs, sources, lastSyncedAt } = await syncAllJobs(false);
   return NextResponse.json({
     lastSyncedAt,
@@ -20,6 +24,9 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const unauthorized = await requireApiSession();
+  if (unauthorized) return unauthorized;
+
   let body: { action?: string; sourceId?: string; enabled?: boolean } = {};
   try {
     body = await req.json();
