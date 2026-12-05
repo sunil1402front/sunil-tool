@@ -1,0 +1,195 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String         @id @default(cuid())
+  email         String         @unique
+  name          String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  profile       UserProfile?
+  savedJobs     SavedJob[]
+  applications  Application[]
+  jobAlerts     JobAlert[]
+  notifications Notification[]
+}
+
+model UserProfile {
+  id                    String   @id @default(cuid())
+  userId                String   @unique
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title                 String
+  skills                String[]
+  preferredTechnologies String[]
+  yearsOfExperience     Int      @default(1)
+  preferredLocation     String?
+  preferredCountry      String   @default("India")
+  expectedSalary        Int?
+  salaryCurrency        String   @default("INR")
+  remotePreference      String   @default("Any")
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+model Company {
+  id           String   @id @default(cuid())
+  slug         String   @unique
+  name         String
+  industry     String
+  headquarters String
+  indiaHubs    String[]
+  website      String
+  careersUrl   String
+  atsType      String?
+  atsToken     String?
+  lastChecked  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  jobs         Job[]
+
+  @@index([name])
+}
+
+model Job {
+  id              String        @id @default(cuid())
+  externalId      String        @unique
+  title           String
+  companyName     String
+  companyId       String?
+  company         Company?      @relation(fields: [companyId], references: [id])
+  location        String
+  country         String
+  state           String?
+  city            String?
+  jobType         String
+  workMode        String
+  remoteScope     String?
+  experience      String?
+  salaryMin       Int?
+  salaryMax       Int?
+  currency        String        @default("USD")
+  description     String
+  skills          String[]
+  postedAt        DateTime
+  source          String
+  sourceUrl       String
+  applyUrl        String
+  isRemote        Boolean       @default(false)
+  isVerified      Boolean       @default(true)
+  visaSponsorship Boolean       @default(false)
+  isDirectCompany Boolean       @default(false)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  savedBy         SavedJob[]
+  applications    Application[]
+
+  @@index([country, state, city])
+  @@index([postedAt])
+  @@index([source])
+}
+
+model FreelanceProject {
+  id              String   @id @default(cuid())
+  externalId      String   @unique
+  title           String
+  clientName      String?
+  budgetMin       Float?
+  budgetMax       Float?
+  currency        String   @default("USD")
+  budgetType      String
+  skills          String[]
+  description     String
+  country         String   @default("Worldwide")
+  postedAt        DateTime
+  source          String
+  projectUrl      String
+  applyUrl        String
+  bidCount        Int?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([postedAt])
+}
+
+model SavedJob {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobId     String
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, jobId])
+}
+
+model Application {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobId     String
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  status    String   @default("Interested")
+  notes     String?
+  appliedAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, jobId])
+  @@index([status])
+}
+
+model JobAlert {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  keywords   String[]
+  location   String
+  remoteOnly Boolean  @default(false)
+  frequency  String   @default("daily")
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  jobId     String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, read])
+}
+
+model ApiSource {
+  id           String        @id @default(cuid())
+  name         String        @unique
+  status       String
+  lastSyncedAt DateTime?
+  jobCount     Int           @default(0)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  histories    SyncHistory[]
+}
+
+model SyncHistory {
+  id          String    @id @default(cuid())
+  apiSourceId String
+  apiSource   ApiSource @relation(fields: [apiSourceId], references: [id], onDelete: Cascade)
+  status      String
+  fetched     Int       @default(0)
+  latencyMs   Int?
+  error       String?
+  syncedAt    DateTime  @default(now())
+
+  @@index([syncedAt])
+}
