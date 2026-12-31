@@ -203,9 +203,9 @@ function extractJsonLdJobPostings(
 }
 
 const ROLE_HEADING_REGEX =
-  /\b(developer|develoer|engineer|designer|architect|analyst|intern|specialist|consultant|tester|qa|devops)\b/i;
+  /\b(developer|develoer|engineer|designer|architect|analyst|intern|specialist|consultant|tester|qa|devops|php|laravel)\b/i;
 const MARKETING_NOISE_REGEX =
-  /\b(build|scale|culture|environment|excellence|why join|about|ready to|hire|our team|current|openings|what we|how we)\b/i;
+  /\b(build|scale|culture|environment|excellence|why join|about|ready to|hire |our team|current|openings|what we|how we|next big thing|new future)\b/i;
 
 function extractHtmlJobListings(
   html: string,
@@ -213,10 +213,13 @@ function extractHtmlJobListings(
 ): UnifiedJob[] {
   const jobs: UnifiedJob[] = [];
   const seenTitles = new Set<string>();
+  // Strip header, nav, footer, scripts, styles, and select dropdowns to prevent false positives
+  const cleanedHtml = html
+    .replace(/<(header|nav|footer|script|style|select|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi, " ");
   const headingRegex = /<h([2-5])[^>]*>([\s\S]*?)<\/h\1>/gi;
 
   let match: RegExpExecArray | null;
-  while ((match = headingRegex.exec(html)) !== null) {
+  while ((match = headingRegex.exec(cleanedHtml)) !== null) {
     const rawHeading = stripHtml(match[2]);
     if (
       rawHeading.length < 6 ||
@@ -233,7 +236,7 @@ function extractHtmlJobListings(
 
     // Extract nearby context after the heading for skills & experience
     const afterStart = match.index + match[0].length;
-    const contextSnippet = stripHtml(html.slice(afterStart, afterStart + 900)).slice(
+    const contextSnippet = stripHtml(cleanedHtml.slice(afterStart, afterStart + 900)).slice(
       0,
       450
     );
@@ -344,7 +347,7 @@ export async function verifySingleCompanyCareerPage(
       headers: {
         "User-Agent": "Mozilla/5.0 (compatible; DevJobsFinderBot/1.0)",
       },
-      signal: AbortSignal.timeout(3500),
+      signal: AbortSignal.timeout(5000),
       cache: "no-store",
     });
 
@@ -396,15 +399,19 @@ export async function crawlGujaratCareerPages(): Promise<UnifiedJob[]> {
     (c) => c.isGujaratBased && c.atsType === "none"
   );
 
-  // Prioritize Surat companies first, then other Gujarat companies in batches of 8
+  // Prioritize Ahmedabad, GIFT City, Gandhinagar & Surat IT companies
   const sorted = [...gujaratCompanies].sort((a, b) => {
-    const aSurat = a.indiaHubs.includes("Surat") ? 1 : 0;
-    const bSurat = b.indiaHubs.includes("Surat") ? 1 : 0;
-    return bSurat - aSurat;
+    const score = (c: ManagedCompany) => {
+      const h = `${c.headquarters} ${c.indiaHubs.join(" ")}`.toLowerCase();
+      if (h.includes("ahmedabad") || h.includes("gift city") || h.includes("gandhinagar")) return 2;
+      if (h.includes("surat")) return 1;
+      return 0;
+    };
+    return score(b) - score(a);
   });
 
   const jobs: UnifiedJob[] = [];
-  const batchSize = 16;
+  const batchSize = 10;
   for (let i = 0; i < sorted.length; i += batchSize) {
     const batch = sorted.slice(i, i + batchSize);
     const results = await Promise.allSettled(

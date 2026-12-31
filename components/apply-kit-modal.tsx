@@ -84,9 +84,9 @@ ${profile.phone} | ${profile.email}`;
         <div className="flex items-start justify-between gap-3 border-b border-[#F3E8DD] pb-4 dark:border-stone-800">
           <div>
             <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-orange-600" />
-              <span className="text-xs font-semibold uppercase tracking-wider text-orange-600">
-                sunil.dev • Auto-Fill &amp; Resume Apply Kit
+              <Sparkles className="h-4 w-4 text-[#1D4ED8]" />
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#1D4ED8]">
+                sunil.dev • Application Kit
               </span>
             </div>
             <h2 className="mt-1 text-lg font-bold text-slate-900 dark:text-white">

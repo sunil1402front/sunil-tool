@@ -10,10 +10,10 @@ export function BrandLogo({
 }) {
   return (
     <div className={cn("inline-flex items-center gap-2.5 select-none", className)}>
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow-xs ring-1 ring-amber-600/20">
+      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0F172A] text-white shadow-xs dark:bg-blue-600">
         <svg
           viewBox="0 0 24 24"
-          className="h-5 w-5"
+          className="h-4 w-4"
           fill="none"
           stroke="currentColor"
           strokeWidth="2.3"
@@ -28,11 +28,11 @@ export function BrandLogo({
       </div>
       {!collapsed && (
         <div className="leading-tight">
-          <div className="text-base font-bold tracking-tight text-stone-800 dark:text-stone-100">
-            sunil<span className="text-orange-600 dark:text-amber-400">.dev</span>
+          <div className="text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            sunil<span className="text-[#1D4ED8] dark:text-blue-400">.dev</span>
           </div>
-          <div className="text-[11px] font-medium text-stone-500 dark:text-stone-400">
-            Jobs &amp; Career Hub
+          <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            Opportunity Finder
           </div>
         </div>
       )}

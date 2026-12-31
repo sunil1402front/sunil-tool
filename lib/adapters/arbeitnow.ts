@@ -22,16 +22,33 @@ interface ArbeitnowJob {
 }
 
 export async function fetchArbeitnowJobs(): Promise<UnifiedJob[]> {
-  const res = await fetch("https://www.arbeitnow.com/api/job-board-api?page=1", {
-    headers: { "User-Agent": "DevJobsFinder/1.0" },
-    signal: AbortSignal.timeout(10000),
-    cache: "no-store",
-  });
-  if (!res.ok) {
-    throw new Error(`Arbeitnow API returned HTTP ${res.status}`);
+  const pages = [1, 2];
+  const responses = await Promise.allSettled(
+    pages.map(async (p) => {
+      const res = await fetch(
+        `https://www.arbeitnow.com/api/job-board-api?page=${p}`,
+        {
+          headers: { "User-Agent": "DevJobsFinder/1.0" },
+          signal: AbortSignal.timeout(10000),
+          cache: "no-store",
+        }
+      );
+      if (!res.ok) {
+        throw new Error(`Arbeitnow API returned HTTP ${res.status}`);
+      }
+      const data = (await res.json()) as { data?: ArbeitnowJob[] };
+      return data.data ?? [];
+    })
+  );
+
+  const combined: ArbeitnowJob[] = [];
+  for (const r of responses) {
+    if (r.status === "fulfilled") combined.push(...r.value);
   }
-  const data = (await res.json()) as { data?: ArbeitnowJob[] };
-  const jobs = (data.data ?? []).slice(0, 60);
+  if (combined.length === 0) {
+    throw new Error("Arbeitnow API returned 0 jobs");
+  }
+  const jobs = combined.slice(0, 120);
 
   return jobs.map((j) => {
     const locRaw = j.location || (j.remote ? "Remote" : "Europe");

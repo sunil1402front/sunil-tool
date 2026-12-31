@@ -81,7 +81,7 @@ export default async function IndiaCityPage({
           fixedCountry="India"
           fixedState={stateName}
           fixedCity={cityName}
-          showCountryFilter={false}
+          showLocationFilter={false}
         />
       </Suspense>
     </div>

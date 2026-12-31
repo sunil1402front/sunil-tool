@@ -3,27 +3,17 @@
 import React, { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Building2,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
-  Filter,
-  Globe,
-  MapPin,
   RefreshCw,
   Search,
   SlidersHorizontal,
   X,
 } from "lucide-react";
-import { ApiSourceStatus, UnifiedJob } from "@/types/job";
-import { COMPANY_DIRECTORY } from "@/lib/companies";
+import { ApiSourceStatus, DeveloperCategory, UnifiedJob } from "@/types/job";
 import { INDIAN_JOB_PORTALS } from "@/lib/job-sources/india/portals";
-import { setCookie } from "@/lib/client-storage";
-import {
-  INDIA_STATES,
-  INTERNATIONAL_COUNTRIES,
-  PRIMARY_JOB_KEYWORDS,
-} from "@/lib/locations";
+import { INDIA_STATES } from "@/lib/locations";
 import { formatRelativeDate } from "@/lib/utils";
 import { JobCard } from "./job-card";
 import { useAppStore } from "./providers";
@@ -38,13 +28,15 @@ export interface JobExplorerProps {
   title: string;
   subtitle: string;
   initialQuery?: string;
+  fixedCategory?: DeveloperCategory;
   fixedCountry?: string;
   fixedState?: string;
   fixedCity?: string;
   fixedRemoteOnly?: boolean;
-  fixedWorldwideRemote?: boolean;
-  showCountryFilter?: boolean;
-  showIndiaLocationFilters?: boolean;
+  fixedOnsiteOnly?: boolean;
+  showLocationFilter?: boolean;
+  showGujaratCities?: boolean;
+  showPortalLinks?: boolean;
 }
 
 interface JobsApiResponse {
@@ -55,43 +47,55 @@ interface JobsApiResponse {
   totalPages: number;
   lastSyncedAt: string;
   sources: ApiSourceStatus[];
+  stats?: {
+    availableSources?: string[];
+  };
 }
+
+const GUJARAT_PRIORITY_CITIES = [
+  "Ahmedabad",
+  "Gandhinagar",
+  "GIFT City",
+  "Surat",
+  "Vadodara",
+  "Rajkot",
+];
 
 export function JobExplorer({
   title,
   subtitle,
   initialQuery = "",
+  fixedCategory,
   fixedCountry,
   fixedState,
   fixedCity,
   fixedRemoteOnly = false,
-  fixedWorldwideRemote = false,
-  showCountryFilter = true,
-  showIndiaLocationFilters = false,
+  fixedOnsiteOnly = false,
+  showLocationFilter = true,
+  showGujaratCities = false,
+  showPortalLinks = true,
 }: JobExplorerProps) {
-  const { checkAlertsAgainstJobs, recordSearch, showToast } = useAppStore();
+  const { recordSearch, showToast } = useAppStore();
 
   const [searchInput, setSearchInput] = useState(initialQuery);
   const [debouncedQuery, setDebouncedQuery] = useState(initialQuery);
-  const [selectedKeywords, setSelectedKeywords] = useState<string[]>([]);
-  const [tech, setTech] = useState("");
-  const [country, setCountry] = useState(fixedCountry || "all");
+  const [category, setCategory] = useState<string>(fixedCategory || "all");
   const [stateFilter, setStateFilter] = useState(fixedState || "all");
   const [cityFilter, setCityFilter] = useState(fixedCity || "all");
-  const [workMode, setWorkMode] = useState("all");
+  const [workMode, setWorkMode] = useState(
+    fixedRemoteOnly ? "Remote" : fixedOnsiteOnly ? "On-site" : "all"
+  );
   const [jobType, setJobType] = useState("all");
   const [experience, setExperience] = useState("all");
-  const [company, setCompany] = useState("");
-  const [source, setSource] = useState("all");
-  const [currency, setCurrency] = useState("all");
-  const [salaryMin, setSalaryMin] = useState("");
+  const [salaryRange, setSalaryRange] = useState("all");
   const [datePosted, setDatePosted] = useState("all");
-  const [visaOnly, setVisaOnly] = useState(false);
-  const [directOnly, setDirectOnly] = useState(false);
-  const [worldwideOnly, setWorldwideOnly] = useState(fixedWorldwideRemote);
-  const [sort, setSort] = useState("latest");
+  const [tech, setTech] = useState("");
+  const [company, setCompany] = useState("");
+  const [sourceFilter, setSourceFilter] = useState("all");
+  const [indiaEligibleOnly, setIndiaEligibleOnly] = useState(false);
+  const [sort, setSort] = useState("priority");
   const [page, setPage] = useState(1);
-  const [showFilters, setShowFilters] = useState(true);
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -102,16 +106,9 @@ export function JobExplorer({
     return () => clearTimeout(t);
   }, [searchInput, recordSearch]);
 
-  useEffect(() => {
-    const activeState = fixedState || stateFilter;
-    const activeCity = fixedCity || cityFilter;
-    if (activeState && activeState !== "all") {
-      setCookie("devjobs_last_state", activeState);
-    }
-    if (activeCity && activeCity !== "all") {
-      setCookie("devjobs_last_city", activeCity);
-    }
-  }, [fixedState, stateFilter, fixedCity, cityFilter]);
+  const effectiveCategory = fixedCategory || category;
+  const effectiveState = stateFilter;
+  const effectiveCity = cityFilter;
 
   const queryParams = new URLSearchParams({
     page: String(page),
@@ -119,319 +116,259 @@ export function JobExplorer({
     sort,
     datePosted,
   });
+
   if (debouncedQuery.trim()) queryParams.set("q", debouncedQuery.trim());
-  if (selectedKeywords.length > 0)
-    queryParams.set("keywords", selectedKeywords.join(","));
-  if (tech.trim()) queryParams.set("tech", tech.trim());
-  if ((fixedCountry || country) !== "all")
-    queryParams.set("country", fixedCountry || country);
-  if ((fixedState || stateFilter) !== "all")
-    queryParams.set("state", fixedState || stateFilter);
-  if ((fixedCity || cityFilter) !== "all")
-    queryParams.set("city", fixedCity || cityFilter);
-  if (workMode !== "all") queryParams.set("workMode", workMode);
+  if (effectiveCategory !== "all") queryParams.set("category", effectiveCategory);
+  if (fixedCountry && fixedCountry !== "all") queryParams.set("country", fixedCountry);
+  if (effectiveState !== "all") queryParams.set("state", effectiveState);
+  if (effectiveCity !== "all") queryParams.set("city", effectiveCity);
+  if (workMode !== "all" && !fixedRemoteOnly && !fixedOnsiteOnly) {
+    queryParams.set("workMode", workMode);
+  }
   if (jobType !== "all") queryParams.set("jobType", jobType);
   if (experience !== "all") queryParams.set("experience", experience);
+  if (salaryRange !== "all") queryParams.set("salaryRange", salaryRange);
+  if (tech.trim()) queryParams.set("tech", tech.trim());
   if (company.trim()) queryParams.set("company", company.trim());
-  if (source !== "all") queryParams.set("source", source);
-  if (currency !== "all") queryParams.set("currency", currency);
-  if (salaryMin.trim()) queryParams.set("salaryMin", salaryMin.trim());
+  if (sourceFilter !== "all") queryParams.set("source", sourceFilter);
+  if (indiaEligibleOnly) queryParams.set("indiaEligibleOnly", "true");
   if (fixedRemoteOnly) queryParams.set("remoteOnly", "true");
-  if (worldwideOnly) queryParams.set("worldwideRemote", "true");
-  if (visaOnly) queryParams.set("visaSponsorship", "true");
-  if (directOnly) queryParams.set("directCompany", "true");
+  if (fixedOnsiteOnly) queryParams.set("onsiteOnly", "true");
 
-  const { data, isLoading, isFetching, refetch } = useQuery<JobsApiResponse>({
+  const { data, isLoading, isFetching, error, refetch } = useQuery<JobsApiResponse>({
     queryKey: ["jobs", queryParams.toString()],
     queryFn: async () => {
       const res = await fetch(`/api/jobs?${queryParams.toString()}`);
-      if (!res.ok) throw new Error("Failed to load jobs");
+      if (!res.ok) throw new Error("Failed to load opportunities");
       return res.json();
     },
   });
 
-  useEffect(() => {
-    if (data?.jobs?.length) {
-      checkAlertsAgainstJobs(data.jobs);
-    }
-  }, [data?.jobs, checkAlertsAgainstJobs]);
-
-  const toggleKeyword = (kw: string) => {
-    setSelectedKeywords((prev) =>
-      prev.includes(kw) ? prev.filter((k) => k !== kw) : [...prev, kw]
-    );
-    setPage(1);
-  };
-
   const resetFilters = () => {
     setSearchInput("");
     setDebouncedQuery("");
-    setSelectedKeywords([]);
-    setTech("");
-    if (!fixedCountry) setCountry("all");
-    if (!fixedState) setStateFilter("all");
-    if (!fixedCity) setCityFilter("all");
-    setWorkMode("all");
+    if (!fixedCategory) setCategory("all");
+    setStateFilter(fixedState || "all");
+    setCityFilter(fixedCity || "all");
+    setWorkMode(fixedRemoteOnly ? "Remote" : fixedOnsiteOnly ? "On-site" : "all");
     setJobType("all");
     setExperience("all");
-    setCompany("");
-    setSource("all");
-    setCurrency("all");
-    setSalaryMin("");
+    setSalaryRange("all");
     setDatePosted("all");
-    setVisaOnly(false);
-    setDirectOnly(false);
-    setWorldwideOnly(fixedWorldwideRemote);
-    setSort("latest");
+    setTech("");
+    setCompany("");
+    setSourceFilter("all");
+    setIndiaEligibleOnly(false);
+    setSort("priority");
     setPage(1);
-    showToast("✨ Filters reset.", "info", "filter-reset");
+    showToast("Filters reset", "info", "filter-reset");
   };
 
   const selectedStateObj = INDIA_STATES.find(
-    (s) => s.name.toLowerCase() === (fixedState || stateFilter).toLowerCase()
+    (s) => s.name.toLowerCase() === effectiveState.toLowerCase()
   );
 
-  const activeStateVal = fixedState || stateFilter;
-  const activeCityVal = fixedCity || cityFilter;
-  const activeCountryVal = fixedCountry || country;
-  const effectiveSearchTerm = [
-    debouncedQuery.trim(),
-    ...selectedKeywords,
-    tech.trim(),
-  ]
-    .filter(Boolean)
-    .join(" ") || "React Next.js Frontend Developer";
+  const cityOptions = showGujaratCities
+    ? Array.from(
+        new Set([
+          ...GUJARAT_PRIORITY_CITIES,
+          ...(INDIA_STATES.find((s) => s.slug === "gujarat")?.cities || []),
+        ])
+      )
+    : selectedStateObj?.cities || GUJARAT_PRIORITY_CITIES;
 
-  const effectiveLocationLabel = [
-    activeCityVal !== "all" ? activeCityVal : "",
-    activeStateVal !== "all" ? activeStateVal : "",
-    activeCountryVal !== "all" ? activeCountryVal : "India",
+  const portalQueryTerm =
+    [
+      debouncedQuery.trim(),
+      effectiveCategory !== "all" ? `${effectiveCategory} developer` : "",
+      tech.trim(),
+    ]
+      .filter(Boolean)
+      .join(" ") || "React Next.js Frontend Developer";
+
+  const portalLocationLabel = [
+    effectiveCity !== "all" ? effectiveCity : "",
+    effectiveState !== "all" ? effectiveState : "",
+    fixedRemoteOnly ? "Remote" : "India",
   ]
     .filter(Boolean)
     .join(", ");
 
-  const matchingCompanies = React.useMemo(() => {
-    const terms = [debouncedQuery, tech, ...selectedKeywords]
-      .join(" ")
-      .toLowerCase()
-      .split(/[\s,]+/)
-      .filter((t) => t.length > 1 && t !== "developer" && t !== "engineer" && t !== "jobs");
-
-    return COMPANY_DIRECTORY.filter((c) => {
-      const locHay = `${c.headquarters} ${c.indiaHubs.join(" ")}`.toLowerCase();
-      if (activeCityVal !== "all" && !locHay.includes(activeCityVal.toLowerCase())) {
-        return false;
-      }
-      if (activeStateVal !== "all") {
-        const stCities = (selectedStateObj?.cities || []).map((x) => x.toLowerCase());
-        const matchesState =
-          locHay.includes(activeStateVal.toLowerCase()) ||
-          stCities.some((ct) => locHay.includes(ct)) ||
-          (activeStateVal.toLowerCase() === "gujarat" && c.isGujaratBased);
-        if (!matchesState) return false;
-      }
-      if (terms.length > 0) {
-        const compHay = `${c.name} ${c.industry} ${c.description} ${c.techStack.join(" ")}`.toLowerCase();
-        return terms.some((t) => compHay.includes(t));
-      }
-      return true;
-    }).slice(0, 12);
-  }, [debouncedQuery, tech, selectedKeywords, activeCityVal, activeStateVal, selectedStateObj]);
-
-  const googleJobsUrl = `https://www.google.com/search?q=${encodeURIComponent(
-    `${effectiveSearchTerm} jobs in ${effectiveLocationLabel}`
-  )}&ibp=htl;jobs`;
-
-  const googleOfficialCareersUrl = `https://www.google.com/search?q=${encodeURIComponent(
-    `(inurl:career OR inurl:careers OR inurl:jobs) "${effectiveSearchTerm}" "${
-      activeCityVal !== "all"
-        ? activeCityVal
-        : activeStateVal !== "all"
-        ? activeStateVal
-        : "India"
-    }"`
-  )}`;
+  const externalPortals = INDIAN_JOB_PORTALS.filter((p) =>
+    ["linkedin-india", "indeed-india", "glassdoor-india", "wellfound-india", "naukri", "instahyre", "cutshort"].includes(
+      p.id
+    )
+  );
 
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-white">
             {title}
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             {subtitle}
           </p>
         </div>
-
         <div className="flex items-center gap-2">
           {data?.lastSyncedAt && (
-            <span className="text-xs text-slate-500 dark:text-slate-400">
-              Synced {formatRelativeDate(data.lastSyncedAt)}
-            </span>
+            <Badge variant="outline">
+              Last Updated: {formatRelativeDate(data.lastSyncedAt)}
+            </Badge>
           )}
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setShowFilters((s) => !s)}
-          >
-            <SlidersHorizontal className="h-4 w-4" />
-            {showFilters ? "Hide Filters" : "Show Filters"}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              refetch();
-              showToast("✨ Filters applied successfully!", "success", "filter-apply");
-            }}
+            onClick={() => refetch()}
             loading={isFetching}
           >
-            {!isFetching && <RefreshCw className="h-4 w-4" />}
-            Apply &amp; Refresh
+            <RefreshCw className="h-3.5 w-3.5" />
+            Refresh
           </Button>
         </div>
       </div>
 
-      {/* Multi-keyword chips */}
+      {/* Smart Filters */}
       <Card className="p-4 space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 min-w-[240px]">
+        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-12">
+          <div className="relative md:col-span-5">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <Input
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search job title, company, skills (e.g. React, Next.js, Ahmedabad)..."
+              placeholder="Search React, Next.js, Laravel jobs or companies..."
               className="pl-9"
             />
           </div>
-          <Select
-            value={sort}
-            onChange={(e) => {
-              setSort(e.target.value);
-              setPage(1);
-            }}
-            className="w-44"
-          >
-            <option value="latest">Latest jobs</option>
-            <option value="oldest">Oldest jobs</option>
-            <option value="relevant">Most relevant</option>
-            <option value="salary_high">Highest salary</option>
-            <option value="salary_low">Lowest salary</option>
-          </Select>
-          <Button variant="ghost" size="sm" onClick={resetFilters}>
-            <X className="h-3.5 w-3.5" />
-            Reset
-          </Button>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-xs font-medium text-slate-500">
-            Quick roles:
-          </span>
-          {PRIMARY_JOB_KEYWORDS.map((kw) => {
-            const active = selectedKeywords.includes(kw);
-            return (
-              <button
-                key={kw}
-                type="button"
-                onClick={() => toggleKeyword(kw)}
-                className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                  active
-                    ? "bg-amber-500 text-white shadow-2xs"
-                    : "bg-[#FFF7ED] text-orange-900 border border-[#F3E8DD] hover:bg-orange-100 dark:bg-stone-800 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-700"
-                }`}
-              >
-                {kw}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Advanced Filter Grid */}
-        {showFilters && (
-          <div className="grid grid-cols-1 gap-3 border-t border-slate-100 pt-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 dark:border-slate-800">
-            {showCountryFilter && !fixedCountry && (
+          {!fixedCategory && (
+            <div className="md:col-span-2">
               <Select
-                value={country}
+                aria-label="Job Role"
+                value={category}
                 onChange={(e) => {
-                  setCountry(e.target.value);
+                  setCategory(e.target.value);
                   setPage(1);
                 }}
               >
-                <option value="all">All Countries</option>
-                <option value="India">India</option>
-                {INTERNATIONAL_COUNTRIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
+                <option value="all">All Roles</option>
+                <option value="react">React Developer</option>
+                <option value="frontend">Frontend Developer</option>
+                <option value="nextjs">Next.js Developer</option>
+                <option value="web">Web Developer</option>
+                <option value="php">PHP Developer</option>
+                <option value="laravel">Laravel Developer</option>
+                <option value="fullstack">Full Stack Developer</option>
               </Select>
-            )}
+            </div>
+          )}
 
-            {(showIndiaLocationFilters || country === "India" || fixedCountry === "India") &&
-              !fixedState && (
-                <Select
-                  value={stateFilter}
-                  onChange={(e) => {
-                    setStateFilter(e.target.value);
-                    setCityFilter("all");
-                    setPage(1);
-                  }}
-                >
-                  <option value="all">All Indian States</option>
-                  {INDIA_STATES.map((s) => (
-                    <option key={s.slug} value={s.name}>
-                      {s.name}
-                    </option>
-                  ))}
-                </Select>
-              )}
-
-            {(showIndiaLocationFilters || selectedStateObj) && !fixedCity && (
+          {showLocationFilter && (
+            <div className="md:col-span-2">
               <Select
+                aria-label="City"
                 value={cityFilter}
                 onChange={(e) => {
                   setCityFilter(e.target.value);
                   setPage(1);
                 }}
               >
-                <option value="all">All Cities</option>
-                {(selectedStateObj?.cities || [
-                  "Ahmedabad",
-                  "Gandhinagar",
-                  "Surat",
-                  "Vadodara",
-                  "Bangalore",
-                  "Mumbai",
-                  "Pune",
-                  "Hyderabad",
-                  "Chennai",
-                  "Noida",
-                  "Gurugram",
-                ]).map((c) => (
+                <option value="all">
+                  {effectiveState !== "all" ? `All ${effectiveState} Cities` : "All Cities"}
+                </option>
+                {cityOptions.map((c) => (
                   <option key={c} value={c}>
                     {c}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
+
+          {!fixedRemoteOnly && !fixedOnsiteOnly && (
+            <div className="md:col-span-2">
+              <Select
+                aria-label="Work Mode"
+                value={workMode}
+                onChange={(e) => {
+                  setWorkMode(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="all">Remote / Hybrid / On-site</option>
+                <option value="Remote">Remote</option>
+                <option value="Hybrid">Hybrid</option>
+                <option value="On-site">On-site</option>
+              </Select>
+            </div>
+          )}
+
+          <div className="md:col-span-2">
+            <Select
+              aria-label="Source"
+              value={sourceFilter}
+              onChange={(e) => {
+                setSourceFilter(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="all">All Sources</option>
+              {(data?.stats?.availableSources ?? []).map((src) => (
+                <option key={src} value={src}>
+                  {src}
+                </option>
+              ))}
+            </Select>
+          </div>
+
+          <div className="flex items-center gap-2 md:col-span-3 lg:col-span-2 justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowMoreFilters((s) => !s)}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              {showMoreFilters ? "Less" : "Filters"}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={resetFilters}
+              title="Reset filters"
+            >
+              <X className="h-3.5 w-3.5" />
+              Reset
+            </Button>
+          </div>
+        </div>
+
+        {showMoreFilters && (
+          <div className="grid grid-cols-1 gap-2.5 border-t border-slate-100 pt-3 sm:grid-cols-2 lg:grid-cols-6 dark:border-slate-800">
+            {showLocationFilter && (
+              <Select
+                aria-label="State"
+                value={stateFilter}
+                onChange={(e) => {
+                  setStateFilter(e.target.value);
+                  setCityFilter("all");
+                  setPage(1);
+                }}
+              >
+                <option value="all">All States / Regions</option>
+                {INDIA_STATES.map((s) => (
+                  <option key={s.slug} value={s.name}>
+                    {s.name}
                   </option>
                 ))}
               </Select>
             )}
 
             <Select
-              value={workMode}
-              onChange={(e) => {
-                setWorkMode(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="all">Remote / Hybrid / On-site</option>
-              <option value="Remote">Remote</option>
-              <option value="Hybrid">Hybrid</option>
-              <option value="On-site">On-site</option>
-            </Select>
-
-            <Select
+              aria-label="Employment Type"
               value={jobType}
               onChange={(e) => {
                 setJobType(e.target.value);
@@ -443,196 +380,158 @@ export function JobExplorer({
               <option value="Part-time">Part-time</option>
               <option value="Contract">Contract</option>
               <option value="Freelance">Freelance</option>
-              <option value="Internship">Internship</option>
             </Select>
 
             <Select
+              aria-label="Experience Level"
               value={experience}
               onChange={(e) => {
                 setExperience(e.target.value);
                 setPage(1);
               }}
             >
-              <option value="all">All Experience Levels</option>
-              <option value="Junior">Junior (0-2 yrs)</option>
-              <option value="Mid-Level">Mid-Level (2-5 yrs)</option>
-              <option value="Senior">Senior (5+ yrs)</option>
+              <option value="all">All Experience</option>
+              <option value="Junior">Junior / Entry</option>
+              <option value="Mid">Mid-Level</option>
+              <option value="Senior">Senior</option>
               <option value="Internship">Internship</option>
             </Select>
 
             <Select
+              aria-label="Salary Range"
+              value={salaryRange}
+              onChange={(e) => {
+                setSalaryRange(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="all">Any Salary</option>
+              <option value="disclosed">Salary Disclosed</option>
+              <option value="entry">Entry Range</option>
+              <option value="mid">Mid Range</option>
+              <option value="senior">Senior Range</option>
+            </Select>
+
+            <Select
+              aria-label="Posted Date"
               value={datePosted}
               onChange={(e) => {
                 setDatePosted(e.target.value);
                 setPage(1);
               }}
             >
-              <option value="all">Any Date Posted</option>
+              <option value="all">Any Posted Date</option>
               <option value="24h">Last 24 hours</option>
               <option value="7d">Last 7 days</option>
               <option value="30d">Last 30 days</option>
             </Select>
 
-            <Select
-              value={source}
-              onChange={(e) => {
-                setSource(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="all">All Sources</option>
-              <option value="Remotive">Remotive</option>
-              <option value="Arbeitnow">Arbeitnow</option>
-              <option value="Jobicy">Jobicy</option>
-              <option value="Remote OK">Remote OK</option>
-              <option value="Greenhouse">Direct ATS (Greenhouse)</option>
-              <option value="Lever">Direct ATS (Lever)</option>
-              <option value="Adzuna">Adzuna</option>
-            </Select>
-
             <Input
+              aria-label="Technology Stack"
               value={tech}
               onChange={(e) => {
                 setTech(e.target.value);
                 setPage(1);
               }}
-              placeholder="Technology (e.g. Next.js)"
+              placeholder="Tech (e.g. TypeScript)"
             />
 
             <Input
+              aria-label="Company"
               value={company}
               onChange={(e) => {
                 setCompany(e.target.value);
                 setPage(1);
               }}
-              placeholder="Company name..."
+              placeholder="Filter by company..."
             />
 
-            <div className="flex gap-2">
-              <Select
-                value={currency}
-                onChange={(e) => {
-                  setCurrency(e.target.value);
-                  setPage(1);
-                }}
-                className="w-24"
-              >
-                <option value="all">Curr</option>
-                <option value="INR">INR</option>
-                <option value="USD">USD</option>
-                <option value="EUR">EUR</option>
-                <option value="GBP">GBP</option>
-              </Select>
-              <Input
-                type="number"
-                value={salaryMin}
-                onChange={(e) => {
-                  setSalaryMin(e.target.value);
-                  setPage(1);
-                }}
-                placeholder="Min salary"
-              />
-            </div>
+            <Select
+              aria-label="Sort"
+              value={sort}
+              onChange={(e) => {
+                setSort(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="priority">Recommended Priority</option>
+              <option value="latest">Newest First</option>
+              <option value="salary_high">Highest Salary</option>
+            </Select>
 
-            <div className="flex flex-wrap items-center gap-3 sm:col-span-2 lg:col-span-4 pt-1">
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-[#292524] dark:text-stone-300 cursor-pointer">
+            {fixedRemoteOnly && (
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer col-span-full pt-1">
                 <input
                   type="checkbox"
-                  checked={directOnly}
+                  checked={indiaEligibleOnly}
                   onChange={(e) => {
-                    setDirectOnly(e.target.checked);
+                    setIndiaEligibleOnly(e.target.checked);
                     setPage(1);
                   }}
-                  className="rounded border-[#F3E8DD] accent-amber-500"
+                  className="rounded border-slate-300 text-[#1D4ED8]"
                 />
-                Direct Company Application (ATS)
+                Only show Worldwide / India-eligible remote roles (exclude US/EU-only)
               </label>
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-[#292524] dark:text-stone-300 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={worldwideOnly}
-                  onChange={(e) => {
-                    setWorldwideOnly(e.target.checked);
-                    setPage(1);
-                  }}
-                  className="rounded border-[#F3E8DD] accent-amber-500"
-                />
-                Worldwide Remote (Work from India)
-              </label>
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-[#292524] dark:text-stone-300 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={visaOnly}
-                  onChange={(e) => {
-                    setVisaOnly(e.target.checked);
-                    setPage(1);
-                  }}
-                  className="rounded border-[#F3E8DD] accent-amber-500"
-                />
-                Visa Sponsorship Mentioned
-              </label>
-            </div>
+            )}
           </div>
         )}
       </Card>
 
-      {/* Results count */}
-      <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-        <div>
+      {/* Results Header */}
+      <div className="flex items-center justify-between text-xs text-slate-500">
+        <span>
           Showing{" "}
-          <span className="font-semibold text-slate-900 dark:text-white">
+          <strong className="text-slate-900 dark:text-slate-100">
             {data?.jobs.length ?? 0}
-          </span>{" "}
+          </strong>{" "}
           of{" "}
-          <span className="font-semibold text-slate-900 dark:text-white">
+          <strong className="text-slate-900 dark:text-slate-100">
             {data?.total ?? 0}
-          </span>{" "}
-          verified live opportunities
-        </div>
-        {selectedKeywords.length > 0 && (
-          <div className="flex items-center gap-1">
-            <Filter className="h-3.5 w-3.5" />
-            <span>{selectedKeywords.length} active role filters</span>
-          </div>
+          </strong>{" "}
+          verified active opportunities
+        </span>
+        {data && data.totalPages > 1 && (
+          <span>
+            Page {data.page} of {data.totalPages}
+          </span>
         )}
       </div>
 
-      {/* Job Grid */}
+      {/* Results Grid */}
       {isLoading ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
-            <Card key={i} className="p-5 space-y-3">
-              <div className="flex items-center gap-3">
-                <Skeleton className="h-11 w-11 rounded-xl" />
-                <div className="space-y-2 flex-1">
-                  <Skeleton className="h-4 w-3/4" />
-                  <Skeleton className="h-3 w-1/2" />
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <Skeleton className="h-5 w-16 rounded-full" />
-                <Skeleton className="h-5 w-20 rounded-full" />
-              </div>
-              <Skeleton className="h-9 w-full" />
-            </Card>
+            <Skeleton key={i} className="h-56 rounded-xl" />
           ))}
         </div>
+      ) : error ? (
+        <Card className="p-8 text-center space-y-3">
+          <p className="text-sm font-medium text-red-600">
+            Could not load opportunities right now.
+          </p>
+          <Button variant="outline" size="sm" onClick={() => refetch()}>
+            Try Again
+          </Button>
+        </Card>
       ) : !data?.jobs.length ? (
-        <Card className="p-10 text-center">
-          <div className="mx-auto max-w-md space-y-2">
-            <Badge variant="secondary">No matching live jobs</Badge>
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-              No live listings matched your current filters
-            </h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              We only display real, verified listings from live APIs and company ATS boards. Try broadening your location or clearing filters.
-            </p>
-            <div className="pt-2">
-              <Button variant="outline" size="sm" onClick={resetFilters}>
-                Clear all filters
-              </Button>
-            </div>
-          </div>
+        <Card className="p-8 text-center space-y-3">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+            No live API listings matched these exact filters
+          </h2>
+          <p className="text-sm text-slate-500 max-w-lg mx-auto">
+            Try resetting filters or check the verified external job boards below for{" "}
+            <span className="font-medium text-slate-700 dark:text-slate-300">
+              {portalQueryTerm}
+            </span>{" "}
+            in{" "}
+            <span className="font-medium text-slate-700 dark:text-slate-300">
+              {portalLocationLabel}
+            </span>
+            .
+          </p>
+          <Button variant="outline" size="sm" onClick={resetFilters}>
+            Clear Filters
+          </Button>
         </Card>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -644,156 +543,62 @@ export function JobExplorer({
 
       {/* Pagination */}
       {data && data.totalPages > 1 && (
-        <div className="flex items-center justify-between pt-2">
-          <span className="text-xs text-slate-500">
-            Page {data.page} of {data.totalPages}
+        <div className="flex items-center justify-center gap-2 pt-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+          >
+            <ChevronLeft className="h-4 w-4" />
+            Previous
+          </Button>
+          <span className="px-3 text-xs font-medium text-slate-600 dark:text-slate-400">
+            Page {data.page} / {data.totalPages}
           </span>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-            >
-              <ChevronLeft className="h-4 w-4" />
-              Previous
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page >= data.totalPages}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              Next
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page >= data.totalPages}
+            onClick={() => setPage((p) => Math.min(data.totalPages, p + 1))}
+          >
+            Next
+            <ChevronRight className="h-4 w-4" />
+          </Button>
         </div>
       )}
 
-      {/* Official Company Career Paths & Google Live Search for Current Filter */}
-      <Card className="p-5 space-y-4 border-orange-200 dark:border-orange-900/60">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <Badge variant="default">Official Company Apply Paths</Badge>
-              <Badge variant="outline">{effectiveLocationLabel}</Badge>
+      {/* Verified Job Board Search Links */}
+      {showPortalLinks && (
+        <Card className="p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Search Verified Job Portals Directly
+              </h2>
+              <p className="text-xs text-slate-500">
+                Direct links to official job search pages for{" "}
+                <span className="font-medium">{portalQueryTerm}</span> ({portalLocationLabel}).
+              </p>
             </div>
-            <h2 className="mt-1.5 text-base font-bold text-slate-900 dark:text-white">
-              Direct Company Career Portals &amp; Google Search for &ldquo;{effectiveSearchTerm}&rdquo;
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Official websites, direct apply paths, and live Google/portal searches matching your active state, city, and tech stack filter.
-            </p>
           </div>
-        </div>
-
-        {/* Live Google & Portal Search Buttons */}
-        <div className="flex flex-wrap items-center gap-2">
-          <a href={googleJobsUrl} target="_blank" rel="noopener noreferrer">
-            <Button size="sm">
-              <Search className="h-3.5 w-3.5" />
-              Google Jobs ({effectiveLocationLabel})
-              <ExternalLink className="h-3 w-3" />
-            </Button>
-          </a>
-          <a href={googleOfficialCareersUrl} target="_blank" rel="noopener noreferrer">
-            <Button variant="outline" size="sm">
-              <Globe className="h-3.5 w-3.5" />
-              Google Official Career Pages
-              <ExternalLink className="h-3 w-3" />
-            </Button>
-          </a>
-          {INDIAN_JOB_PORTALS.slice(0, 6).map((portal) => (
-            <a
-              key={portal.id}
-              href={portal.buildSearchUrl(effectiveSearchTerm, effectiveLocationLabel)}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Button variant="outline" size="sm">
-                {portal.name}
-                <ExternalLink className="h-3 w-3" />
-              </Button>
-            </a>
-          ))}
-        </div>
-
-        {/* Matching Official Companies */}
-        {matchingCompanies.length > 0 && (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 pt-1">
-            {matchingCompanies.map((c) => {
-              let domain = "";
-              try {
-                domain = new URL(c.website).hostname.replace(/^www\./, "");
-              } catch {
-                domain = "";
-              }
-              const siteSearchUrl = domain
-                ? `https://www.google.com/search?q=${encodeURIComponent(
-                    `site:${domain} (careers OR jobs OR opening) ${effectiveSearchTerm}`
-                  )}`
-                : c.careersUrl;
-
-              return (
-                <div
-                  key={c.slug}
-                  className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 dark:border-slate-800 dark:bg-slate-950"
-                >
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-1.5 font-semibold text-sm text-[#292524] dark:text-white">
-                        <Building2 className="h-4 w-4 text-orange-500 shrink-0" />
-                        <span>{c.name}</span>
-                      </div>
-                      <Badge variant="outline" className="text-[10px]">
-                        {c.industry}
-                      </Badge>
-                    </div>
-                    <div className="mt-1 flex items-center gap-1 text-xs text-slate-500">
-                      <MapPin className="h-3 w-3 shrink-0" />
-                      <span>{c.headquarters}</span>
-                    </div>
-                    <div className="mt-2 flex flex-wrap gap-1">
-                      {c.techStack.slice(0, 5).map((t) => (
-                        <span
-                          key={t}
-                          className="rounded bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-700 border border-slate-200 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-300"
-                        >
-                          {t}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="mt-3 flex items-center gap-1.5 pt-2 border-t border-slate-200/70 dark:border-slate-800">
-                    <a
-                      href={c.careersUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex-1"
-                    >
-                      <Button size="sm" className="w-full h-7 text-xs">
-                        Direct Apply Path
-                        <ExternalLink className="h-3 w-3" />
-                      </Button>
-                    </a>
-                    <a
-                      href={siteSearchUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      title={`Search ${c.name} official site on Google`}
-                    >
-                      <Button variant="outline" size="sm" className="h-7 px-2 text-xs">
-                        Google
-                      </Button>
-                    </a>
-                  </div>
-                </div>
-              );
-            })}
+          <div className="flex flex-wrap gap-2">
+            {externalPortals.map((portal) => (
+              <a
+                key={portal.id}
+                href={portal.buildSearchUrl(portalQueryTerm, portalLocationLabel)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Button variant="outline" size="sm">
+                  {portal.name}
+                  <ExternalLink className="h-3 w-3 text-slate-400" />
+                </Button>
+              </a>
+            ))}
           </div>
-        )}
-      </Card>
+        </Card>
+      )}
     </div>
   );
 }

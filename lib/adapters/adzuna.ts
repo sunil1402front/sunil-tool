@@ -44,7 +44,7 @@ export async function fetchAdzunaJobs(): Promise<UnifiedJob[]> {
       appId
     )}&app_key=${encodeURIComponent(
       appKey
-    )}&results_per_page=25&what=${encodeURIComponent("react frontend nextjs javascript")}`;
+    )}&results_per_page=30&what=${encodeURIComponent("react nextjs frontend php laravel web developer")}`;
 
     const res = await fetch(url, {
       signal: AbortSignal.timeout(8000),

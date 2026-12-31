@@ -14,11 +14,11 @@ export default function SavedJobsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+        <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-white">
           Saved Jobs ({savedJobs.length})
         </h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Bookmarked developer opportunities ready for you to review and apply.
+          Bookmarked developer opportunities and freelance projects ready to review and apply.
         </p>
       </div>
 
@@ -29,10 +29,10 @@ export default function SavedJobsPage() {
             No saved jobs yet
           </h2>
           <p className="text-sm text-slate-500">
-            Click the bookmark icon on any job card to save it here.
+            Click the bookmark icon on any card to save it here.
           </p>
-          <Link href="/jobs" className="inline-block">
-            <Button size="sm">Browse Live Jobs</Button>
+          <Link href="/" className="inline-block">
+            <Button size="sm">Browse Opportunities</Button>
           </Link>
         </Card>
       ) : (

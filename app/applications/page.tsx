@@ -34,11 +34,11 @@ export default function ApplicationsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Application Tracker ({applications.length})
+          <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-white">
+            Applied Jobs ({applications.length})
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Track your applications, interview stages, and notes. Applications are submitted directly on employer websites.
+            Track your submitted applications, interview stages, and follow-up notes.
           </p>
         </div>
 
@@ -63,10 +63,10 @@ export default function ApplicationsPage() {
             No tracked applications yet
           </h2>
           <p className="text-sm text-slate-500">
-            Click &ldquo;Apply Now&rdquo; on any job or update its status on the Job Details page to start tracking.
+            Click &ldquo;Apply Now&rdquo; on any opportunity or update its status on the details page to start tracking.
           </p>
-          <Link href="/jobs" className="inline-block">
-            <Button size="sm">Find Jobs</Button>
+          <Link href="/" className="inline-block">
+            <Button size="sm">Browse Opportunities</Button>
           </Link>
         </Card>
       ) : (
@@ -78,7 +78,7 @@ export default function ApplicationsPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
                       href={`/jobs/${encodeURIComponent(app.jobId)}`}
-                      className="text-base font-semibold text-slate-900 hover:text-orange-600 dark:text-white"
+                      className="text-base font-semibold text-slate-900 hover:text-[#1D4ED8] dark:text-white"
                     >
                       {app.jobTitle}
                     </Link>

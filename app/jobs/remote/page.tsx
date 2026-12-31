@@ -7,8 +7,9 @@ export default function RemoteJobsPage() {
     <Suspense fallback={<Skeleton className="h-96 w-full rounded-xl" />}>
       <JobExplorer
         title="Remote Developer Jobs"
-        subtitle="Distinguishing Worldwide Remote (open from India), Country-specific, Timezone-specific, and Location-restricted roles."
+        subtitle="Verified remote React, Frontend, Next.js, Web, PHP & Laravel roles from official company boards and public APIs."
         fixedRemoteOnly
+        showLocationFilter={false}
       />
     </Suspense>
   );

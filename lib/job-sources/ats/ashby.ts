@@ -46,7 +46,7 @@ export async function fetchAshbyJobs(): Promise<UnifiedJob[]> {
       const data = (await res.json()) as { jobs?: AshbyJob[] };
       return (data.jobs ?? [])
         .filter((j) =>
-          /frontend|front-end|react|next|typescript|javascript|web|ui |fullstack|full-stack|software engineer/i.test(
+          /frontend|front-end|react|next|typescript|javascript|web|ui |php|laravel|symfony|wordpress|fullstack|full-stack|software engineer/i.test(
             j.title
           )
         )

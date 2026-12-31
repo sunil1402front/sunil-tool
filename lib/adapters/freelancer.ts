@@ -54,6 +54,7 @@ export async function fetchFreelancerProjects(
     return {
       id: `freelancer-${p.id}`,
       title: p.title,
+      category: "Freelance Marketplace",
       budgetMin: p.budget?.minimum ?? null,
       budgetMax: p.budget?.maximum ?? null,
       currency: p.currency?.code || "USD",
@@ -68,6 +69,7 @@ export async function fetchFreelancerProjects(
       projectUrl,
       applyUrl: projectUrl,
       bidCount: p.bid_stats?.bid_count ?? null,
+      isMarketplace: true,
     };
   });
 }

@@ -51,9 +51,9 @@ function InternationalJobsInner() {
             ? "International Developer Jobs"
             : `${selectedCountry} Developer Jobs`
         }
-        subtitle="Filter by country, visa sponsorship, relocation, and worldwide remote jobs that can be performed from India."
+        subtitle="Filter by country and worldwide remote developer roles."
         fixedCountry={selectedCountry === "all" ? undefined : selectedCountry}
-        showCountryFilter={false}
+        showLocationFilter={false}
       />
     </div>
   );

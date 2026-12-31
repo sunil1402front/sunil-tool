@@ -4,28 +4,28 @@ import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium transition-all duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
+  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
   {
     variants: {
       variant: {
         default:
-          "bg-amber-500 text-white hover:bg-amber-600 shadow-xs dark:bg-amber-500 dark:hover:bg-amber-600",
+          "bg-[#1D4ED8] text-white hover:bg-[#1E40AF] shadow-2xs dark:bg-blue-600 dark:hover:bg-blue-700",
         secondary:
-          "bg-[#FFF7ED] text-orange-900 border border-[#F3E8DD] hover:bg-orange-100/80 dark:bg-stone-800 dark:text-stone-100 dark:border-stone-700 dark:hover:bg-stone-700",
+          "bg-slate-100 text-slate-900 border border-slate-200 hover:bg-slate-200/70 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700 dark:hover:bg-slate-700",
         outline:
-          "border border-[#F3E8DD] bg-white hover:bg-[#FFF7ED] text-[#292524] dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800",
+          "border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800",
         ghost:
-          "hover:bg-[#FFF7ED] text-[#292524] hover:text-orange-800 dark:text-stone-300 dark:hover:bg-stone-800",
+          "hover:bg-slate-100 text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800",
         destructive:
-          "bg-[#DC2626] text-white hover:bg-red-700 shadow-xs",
+          "bg-red-600 text-white hover:bg-red-700 shadow-2xs",
         success:
-          "bg-[#16A34A] text-white hover:bg-green-700 shadow-xs",
+          "bg-emerald-600 text-white hover:bg-emerald-700 shadow-2xs",
       },
       size: {
         default: "h-9 px-4 py-2",
         sm: "h-8 rounded-lg px-3 text-xs",
-        lg: "h-11 rounded-xl px-6 text-base",
-        icon: "h-9 w-9",
+        lg: "h-10 rounded-lg px-5 text-sm",
+        icon: "h-8 w-8",
       },
     },
     defaultVariants: {

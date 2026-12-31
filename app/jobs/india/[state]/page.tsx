@@ -89,11 +89,10 @@ export default async function IndiaStatePage({
       <Suspense fallback={<Skeleton className="h-96 w-full rounded-xl" />}>
         <JobExplorer
           title={`${stateName} Developer Jobs`}
-          subtitle={`Live Frontend, React, Next.js & Full-Stack opportunities in ${stateName}, India.`}
+          subtitle={`Live React, Frontend, Next.js, Web, PHP & Laravel opportunities in ${stateName}, India.`}
           fixedCountry="India"
           fixedState={stateName}
-          showCountryFilter={false}
-          showIndiaLocationFilters
+          showGujaratCities={state === "gujarat"}
         />
       </Suspense>
     </div>

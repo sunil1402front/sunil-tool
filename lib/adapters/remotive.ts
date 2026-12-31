@@ -25,7 +25,7 @@ interface RemotiveJob {
 
 export async function fetchRemotiveJobs(): Promise<UnifiedJob[]> {
   const res = await fetch(
-    "https://remotive.com/api/remote-jobs?category=software-dev&limit=60",
+    "https://remotive.com/api/remote-jobs?category=software-dev&limit=100",
     {
       headers: { "User-Agent": "DevJobsFinder/1.0" },
       signal: AbortSignal.timeout(10000),

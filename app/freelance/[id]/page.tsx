@@ -19,7 +19,12 @@ export default function FreelanceDetailPage() {
   const { data, isLoading } = useQuery<{ projects: FreelanceProject[] }>({
     queryKey: ["freelance-detail", projectId],
     queryFn: async () => {
-      const res = await fetch("/api/freelance?q=react+nextjs+frontend");
+      const includeMarketplace = projectId.startsWith("freelancer-")
+        ? "true"
+        : "false";
+      const res = await fetch(
+        `/api/freelance?includeMarketplace=${includeMarketplace}`
+      );
       if (!res.ok) throw new Error("Failed to fetch project");
       return res.json();
     },

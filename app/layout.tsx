@@ -20,9 +20,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "sunil.dev — Developer Jobs, Gujarat Tech & Freelance Hub",
+  title: "sunil.dev — Developer Opportunity Finder",
   description:
-    "Personal developer job discovery platform by Sunil Suthar — React.js, Next.js, TypeScript, Gujarat & India company career pages, remote roles, and freelance projects.",
+    "Curated opportunity dashboard for React, Frontend, Next.js, Web, PHP & Laravel developers — direct freelance projects, remote jobs, and Gujarat on-site opportunities.",
 };
 
 export default async function RootLayout({

@@ -103,10 +103,10 @@ export default function IndiaJobsPage() {
       <Suspense fallback={<Skeleton className="h-96 w-full rounded-xl" />}>
         <JobExplorer
           title="India Developer Jobs"
-          subtitle="Live developer jobs located in India (plus configure ADZUNA_APP_ID in .env for expanded India aggregator coverage)."
+          subtitle="Live developer jobs located in India, prioritizing Gujarat and major Indian tech hubs."
           fixedCountry="India"
-          showCountryFilter={false}
-          showIndiaLocationFilters
+          showGujaratCities
+          showPortalLinks={false}
         />
       </Suspense>
 

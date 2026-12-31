@@ -1,28 +1,15 @@
 import { INDIA_STATES } from "@/lib/locations";
 import { UnifiedJob } from "@/types/job";
 
-export {
-  calculateJobMatch,
-  DEFAULT_USER_PROFILE,
-} from "@/lib/matching";
-
 const SYNONYM_GROUPS: string[][] = [
   ["react", "react.js", "reactjs", "frontend", "front-end", "next.js", "nextjs", "javascript", "typescript", "ui developer"],
   ["next.js", "nextjs", "react", "react.js", "frontend", "full stack", "fullstack"],
+  ["web developer", "web engineer", "frontend", "full stack", "fullstack", "react", "php", "laravel"],
+  ["php", "laravel", "wordpress", "symfony", "codeigniter", "livewire"],
+  ["laravel", "php", "livewire", "blade", "eloquent"],
   ["node.js", "nodejs", "node", "backend", "express", "nestjs"],
-  ["flutter", "develoer", "mobile engineer", "dart", "react native"],
-  ["ai", "ai/ml", "ml", "machine learning", "llm", "agent", "artificial intelligence"],
   ["full stack", "fullstack", "full-stack", "mern", "software developer", "software engineer"],
-  ["software developer", "software engineer", "full stack", "fullstack", "web developer", "programmer"],
-  ["python", "django", "flask", "fastapi"],
-  ["java", "spring", "spring boot", "j2ee"],
-  ["data analyst", "business analyst", "analytics", "power bi", "tableau", "sql"],
-  ["php", "laravel", "wordpress", "symfony"],
-  ["digital marketing", "seo", "sem", "performance marketing", "social media"],
-  ["mechanical", "cad", "solidworks", "autocad", "cnc", "manufacturing"],
-  ["textile", "apparel", "fashion", "garment", "jacquard"],
-  ["chemical", "process engineer", "pharma", "pharmaceutical"],
-  ["fresher", "junior", "entry level", "entry-level", "intern", "internship", "trainee", "0-1", "0-2", "0-3"],
+  ["fresher", "junior", "entry level", "entry-level", "intern", "internship", "trainee", "0-1", "0-2"],
 ];
 
 const GUJARAT_CITIES_LOWER = (
@@ -108,6 +95,61 @@ export function parseSearchQuery(rawQuery: string): ParsedSearchQuery {
   };
 }
 
+/**
+ * Deterministic priority ranking matching exact platform priorities:
+ * 1. React Developer
+ * 2. Frontend Developer
+ * 3. Next.js Developer
+ * 4. Web Developer
+ * 5. Direct Freelance / Contract
+ * 6. Remote Developer Jobs
+ * 7. PHP Developer
+ * 8. Laravel Developer
+ * 9. Ahmedabad & Gandhinagar Jobs
+ * 10. Other Gujarat Opportunities
+ */
+export function scoreOpportunityPriority(job: UnifiedJob): number {
+  let score = 0;
+  const hay = `${job.title} ${job.skills.join(" ")}`.toLowerCase();
+  const loc = `${job.location} ${job.city} ${job.state}`.toLowerCase();
+
+  if (/\breact(\.js|js)?\b/.test(hay)) score += 100;
+  if (/\b(front[- ]?end|ui developer|ui engineer)\b/.test(hay)) score += 90;
+  if (/\bnext(\.js|js)\b/.test(hay)) score += 85;
+  if (/\b(web developer|web engineer|web development)\b/.test(hay)) score += 75;
+  if (
+    (job.jobType === "Contract" || job.jobType === "Freelance") &&
+    job.freelanceCategory !== "Freelance Marketplace"
+  ) {
+    score += 70;
+  }
+  if (job.isRemote || job.workMode === "Remote") score += 60;
+  if (/\bphp\b/.test(hay)) score += 55;
+  if (/\blaravel\b/.test(hay)) score += 50;
+  if (/\b(ahmedabad|gandhinagar|gift city)\b/.test(loc)) score += 45;
+  else if (
+    job.state.toLowerCase() === "gujarat" ||
+    /\b(surat|vadodara|rajkot|gujarat)\b/.test(loc)
+  ) {
+    score += 35;
+  }
+
+  if (job.isDirectCompany || job.sourceCategory === "DIRECT COMPANY CAREER") {
+    score += 20;
+  }
+
+  // Recency boost (up to +15 for jobs within 7 days)
+  const ageDays = Math.max(
+    0,
+    (Date.now() - new Date(job.postedAt).getTime()) / (1000 * 60 * 60 * 24)
+  );
+  if (!Number.isNaN(ageDays) && ageDays <= 7) {
+    score += Math.round(15 - ageDays * 2);
+  }
+
+  return score;
+}
+
 export function scoreGujaratFirstRelevance(
   job: UnifiedJob,
   parsed: ParsedSearchQuery
@@ -117,7 +159,6 @@ export function scoreGujaratFirstRelevance(
   const hay = `${job.title} ${job.company} ${job.skills.join(" ")} ${job.description.slice(0, 500)}`.toLowerCase();
   const locLower = `${job.location} ${job.city} ${job.state} ${job.country}`.toLowerCase();
 
-  // 1. Exact role terms match (+35)
   if (parsed.roleTerms.length > 0) {
     const exactHits = parsed.roleTerms.filter((t) => titleLower.includes(t)).length;
     if (exactHits === parsed.roleTerms.length) {
@@ -129,20 +170,19 @@ export function scoreGujaratFirstRelevance(
       if (synonymHits > 0) {
         score += Math.min(20, 10 + synonymHits * 3);
       } else {
-        // Role did not match at all
         return -1;
       }
     }
   } else if (parsed.raw) {
-    // Query had only generic words like "Developer" or "Engineer"
-    const genericWords = parsed.raw.split(/\s+/).filter((t) => t && !parsed.locationTerms.includes(t));
+    const genericWords = parsed.raw
+      .split(/\s+/)
+      .filter((t) => t && !parsed.locationTerms.includes(t));
     if (genericWords.length > 0 && !genericWords.some((w) => hay.includes(w))) {
       return -1;
     }
     score += 15;
   }
 
-  // 2. Location matching & Gujarat-first priority
   if (parsed.locationTerms.length > 0) {
     const exactLocMatch = parsed.locationTerms.some((lt) => locLower.includes(lt));
     if (exactLocMatch) {
@@ -161,16 +201,16 @@ export function scoreGujaratFirstRelevance(
     ) {
       score += 8;
     } else {
-      // Requested a specific location (e.g. Surat) and job is neither there, nor India, nor worldwide remote
       return -1;
     }
   } else {
-    // Default Gujarat-first boost even on general searches
-    if (
+    if (/\b(ahmedabad|gandhinagar|gift city)\b/.test(locLower)) {
+      score += 28;
+    } else if (
       job.state.toLowerCase() === "gujarat" ||
       GUJARAT_CITIES_LOWER.some((c) => locLower.includes(c))
     ) {
-      score += 25;
+      score += 22;
     } else if (job.country === "India") {
       score += 12;
     } else if (job.isRemote && job.remoteScope === "Worldwide") {
@@ -178,13 +218,11 @@ export function scoreGujaratFirstRelevance(
     }
   }
 
-  // 3. Remote preference
   if (parsed.wantsRemote) {
     if (!job.isRemote && job.workMode !== "Remote") return -1;
     score += 10;
   }
 
-  // 4. Official company career / ATS source-quality advantage
   if (job.isDirectCompany || job.sourceCategory === "DIRECT COMPANY CAREER") {
     score += 12;
   }

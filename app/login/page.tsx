@@ -100,7 +100,7 @@ function LoginForm() {
   };
 
   return (
-    <div className="relative flex min-h-screen flex-col justify-between bg-[#FFFBF7] px-4 py-8 text-[#292524] dark:bg-stone-950 dark:text-stone-100">
+    <div className="relative flex min-h-screen flex-col justify-between bg-[#F8FAFC] px-4 py-8 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       {/* Top Bar */}
       <div className="mx-auto flex w-full max-w-5xl items-center justify-between">
         <BrandLogo />

@@ -3,35 +3,35 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #fffbf7;
-  --foreground: #292524;
+  --background: #f8fafc;
+  --foreground: #0f172a;
   --card: #ffffff;
-  --card-foreground: #292524;
-  --muted: #fff7ed;
-  --muted-foreground: #78716c;
-  --border: #f3e8dd;
-  --primary: #f59e0b;
-  --primary-hover: #d97706;
-  --secondary: #fb923c;
-  --accent: #fff7ed;
-  --accent-foreground: #c2410c;
-  --success: #16a34a;
+  --card-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --border: #e2e8f0;
+  --primary: #1d4ed8;
+  --primary-hover: #1e40af;
+  --secondary: #0f172a;
+  --accent: #eff6ff;
+  --accent-foreground: #1d4ed8;
+  --success: #15803d;
   --error: #dc2626;
 }
 
 .dark {
-  --background: #14110f;
-  --foreground: #fafaf9;
-  --card: #1c1917;
-  --card-foreground: #fafaf9;
-  --muted: #292524;
-  --muted-foreground: #a8a29e;
-  --border: #2e2824;
-  --primary: #f59e0b;
-  --primary-hover: #fbbf24;
-  --secondary: #fb923c;
-  --accent: #2c1d12;
-  --accent-foreground: #fdba74;
+  --background: #0b1120;
+  --foreground: #f8fafc;
+  --card: #111827;
+  --card-foreground: #f8fafc;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  --border: #1e293b;
+  --primary: #3b82f6;
+  --primary-hover: #2563eb;
+  --secondary: #e2e8f0;
+  --accent: #1e3a8a;
+  --accent-foreground: #93c5fd;
   --success: #22c55e;
   --error: #ef4444;
 }
@@ -60,7 +60,7 @@ body {
 @keyframes toastSlideIn {
   from {
     opacity: 0;
-    transform: translateY(12px) scale(0.96);
+    transform: translateY(10px) scale(0.97);
   }
   to {
     opacity: 1;
@@ -71,7 +71,7 @@ body {
 @keyframes modalPop {
   from {
     opacity: 0;
-    transform: scale(0.97) translateY(6px);
+    transform: scale(0.98) translateY(4px);
   }
   to {
     opacity: 1;
@@ -80,11 +80,11 @@ body {
 }
 
 .animate-toast-in {
-  animation: toastSlideIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: toastSlideIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .animate-modal-pop {
-  animation: modalPop 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: modalPop 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -97,7 +97,6 @@ body {
   }
 }
 
-/* Warm subtle scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -106,9 +105,9 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #e7d8c9;
+  background: #cbd5e1;
   border-radius: 9999px;
 }
 .dark ::-webkit-scrollbar-thumb {
-  background: #44403c;
+  background: #334155;
 }

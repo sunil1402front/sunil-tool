@@ -1,12 +1,16 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   ApplicationRecord,
   ApplicationStatus,
-  JobAlert,
-  NotificationItem,
   UnifiedJob,
   UserProfile,
 } from "@/types/job";
@@ -43,15 +47,11 @@ interface AppStoreContextValue {
     notes?: string
   ) => void;
   removeApplication: (id: string) => void;
+  recentlyViewed: UnifiedJob[];
+  recordRecentlyViewed: (job: UnifiedJob) => void;
+  clearRecentlyViewed: () => void;
   profile: UserProfile;
   updateProfile: (profile: UserProfile) => void;
-  alerts: JobAlert[];
-  addAlert: (alert: Omit<JobAlert, "id" | "createdAt">) => void;
-  toggleAlert: (id: string) => void;
-  deleteAlert: (id: string) => void;
-  notifications: NotificationItem[];
-  markAllNotificationsRead: () => void;
-  checkAlertsAgainstJobs: (jobs: UnifiedJob[]) => void;
   recentSearches: string[];
   recordSearch: (query: string) => void;
   hydrated: boolean;
@@ -66,43 +66,9 @@ const STORAGE_KEYS = {
   theme: "devjobs_theme",
   saved: "devjobs_saved_jobs",
   apps: "devjobs_applications",
+  recentViewed: "devjobs_recent_viewed",
   profile: "devjobs_profile",
-  alerts: "devjobs_alerts",
-  notifications: "devjobs_notifications",
 };
-
-const DEFAULT_ALERTS: JobAlert[] = [
-  {
-    id: "alert-gujarat-react",
-    name: "React Developer jobs in Gujarat",
-    keywords: ["React", "Next.js", "Frontend"],
-    location: "Gujarat",
-    remoteOnly: false,
-    frequency: "daily",
-    active: true,
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: "alert-worldwide-remote",
-    name: "Frontend & Next.js remote jobs worldwide",
-    keywords: ["React", "Next.js", "TypeScript", "Frontend"],
-    location: "Worldwide",
-    remoteOnly: true,
-    frequency: "instant",
-    active: true,
-    createdAt: new Date().toISOString(),
-  },
-];
-
-function safeLoad<T>(key: string, fallback: T): T {
-  if (typeof window === "undefined") return fallback;
-  try {
-    const raw = window.localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
-  }
-}
 
 export function Providers({
   children,
@@ -126,62 +92,71 @@ export function Providers({
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [savedJobs, setSavedJobs] = useState<UnifiedJob[]>([]);
   const [applications, setApplications] = useState<ApplicationRecord[]>([]);
+  const [recentlyViewed, setRecentlyViewed] = useState<UnifiedJob[]>([]);
   const [profile, setProfile] = useState<UserProfile>(DEFAULT_USER_PROFILE);
-  const [alerts, setAlerts] = useState<JobAlert[]>(DEFAULT_ALERTS);
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [hydrated, setHydrated] = useState(false);
 
-  const dismissToast = (id: string) => {
+  const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
-  };
+  }, []);
 
-  const showToast = (
-    message: string,
-    variant: ToastVariant = "info",
-    dedupKey?: string
-  ) => {
-    const id = dedupKey || `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    setToasts((prev) => {
-      const filtered = prev.filter((t) => t.id !== id && t.message !== message);
-      return [...filtered, { id, message, variant }].slice(-4);
-    });
-    setTimeout(() => {
-      dismissToast(id);
-    }, 3500);
-  };
+  const showToast = useCallback(
+    (message: string, variant: ToastVariant = "info", dedupKey?: string) => {
+      const id =
+        dedupKey ||
+        `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      setToasts((prev) => {
+        const filtered = prev.filter((t) => t.id !== id && t.message !== message);
+        return [...filtered, { id, message, variant }].slice(-4);
+      });
+      setTimeout(() => {
+        dismissToast(id);
+      }, 3200);
+    },
+    [dismissToast]
+  );
 
   useEffect(() => {
-    const cookieTheme = getCookie("devjobs_theme") as "light" | "dark" | null;
-    const savedTheme =
-      cookieTheme || loadFromLocalStorage<"light" | "dark">(STORAGE_KEYS.theme, "light");
-    setTheme(savedTheme);
-    document.documentElement.classList.toggle("dark", savedTheme === "dark");
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      const cookieTheme = getCookie("devjobs_theme") as "light" | "dark" | null;
+      const savedTheme =
+        cookieTheme ||
+        loadFromLocalStorage<"light" | "dark">(STORAGE_KEYS.theme, "light");
+      setTheme(savedTheme);
+      document.documentElement.classList.toggle("dark", savedTheme === "dark");
 
-    setSavedJobs(loadFromLocalStorage<UnifiedJob[]>(STORAGE_KEYS.saved, []));
-    setApplications(loadFromLocalStorage<ApplicationRecord[]>(STORAGE_KEYS.apps, []));
-    const storedProfile = loadFromLocalStorage<Partial<UserProfile>>(
-      STORAGE_KEYS.profile,
-      {}
-    );
-    const mergedProfile = { ...DEFAULT_USER_PROFILE, ...storedProfile };
-    if (
-      !mergedProfile.resumeUrl ||
-      mergedProfile.resumeUrl.endsWith(".pdf")
-    ) {
-      mergedProfile.resumeUrl = DEFAULT_USER_PROFILE.resumeUrl;
-    }
-    setProfile(mergedProfile);
-    setCookie("devjobs_candidate", mergedProfile.name);
-    setCookie("devjobs_preferred_location", mergedProfile.preferredLocation);
+      setSavedJobs(loadFromLocalStorage<UnifiedJob[]>(STORAGE_KEYS.saved, []));
+      setApplications(
+        loadFromLocalStorage<ApplicationRecord[]>(STORAGE_KEYS.apps, [])
+      );
+      setRecentlyViewed(
+        loadFromLocalStorage<UnifiedJob[]>(STORAGE_KEYS.recentViewed, [])
+      );
 
-    setAlerts(loadFromLocalStorage<JobAlert[]>(STORAGE_KEYS.alerts, DEFAULT_ALERTS));
-    setNotifications(
-      loadFromLocalStorage<NotificationItem[]>(STORAGE_KEYS.notifications, [])
-    );
-    setRecentSearches(loadFromSessionStorage<string[]>("devjobs_recent_searches", []));
-    setHydrated(true);
+      const storedProfile = loadFromLocalStorage<Partial<UserProfile>>(
+        STORAGE_KEYS.profile,
+        {}
+      );
+      const mergedProfile = { ...DEFAULT_USER_PROFILE, ...storedProfile };
+      if (!mergedProfile.resumeUrl || mergedProfile.resumeUrl.endsWith(".pdf")) {
+        mergedProfile.resumeUrl = DEFAULT_USER_PROFILE.resumeUrl;
+      }
+      setProfile(mergedProfile);
+      setCookie("devjobs_candidate", mergedProfile.name);
+      setCookie("devjobs_preferred_location", mergedProfile.preferredLocation);
+
+      setRecentSearches(
+        loadFromSessionStorage<string[]>("devjobs_recent_searches", [])
+      );
+      setHydrated(true);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -196,22 +171,17 @@ export function Providers({
 
   useEffect(() => {
     if (!hydrated) return;
+    saveToLocalStorage(STORAGE_KEYS.recentViewed, recentlyViewed);
+  }, [recentlyViewed, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
     saveToLocalStorage(STORAGE_KEYS.profile, profile);
     setCookie("devjobs_candidate", profile.name);
     setCookie("devjobs_preferred_location", profile.preferredLocation);
   }, [profile, hydrated]);
 
-  useEffect(() => {
-    if (!hydrated) return;
-    saveToLocalStorage(STORAGE_KEYS.alerts, alerts);
-  }, [alerts, hydrated]);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    saveToLocalStorage(STORAGE_KEYS.notifications, notifications);
-  }, [notifications, hydrated]);
-
-  const recordSearch = (query: string) => {
+  const recordSearch = useCallback((query: string) => {
     const clean = query.trim();
     if (!clean) return;
     setRecentSearches((prev) => {
@@ -219,9 +189,9 @@ export function Providers({
       saveToSessionStorage("devjobs_recent_searches", next);
       return next;
     });
-  };
+  }, []);
 
-  const toggleTheme = () => {
+  const toggleTheme = useCallback(() => {
     setTheme((prev) => {
       const next = prev === "light" ? "dark" : "light";
       document.documentElement.classList.toggle("dark", next === "dark");
@@ -229,151 +199,96 @@ export function Providers({
       setCookie("devjobs_theme", next);
       return next;
     });
-  };
+  }, []);
 
-  const toggleSaveJob = (job: UnifiedJob) => {
-    const exists = savedJobs.some((j) => j.id === job.id);
-    setSavedJobs((prev) => {
-      if (exists) return prev.filter((j) => j.id !== job.id);
-      return [job, ...prev];
-    });
-    if (exists) {
-      showToast("🗑️ Job removed from favorites.", "info", `save-${job.id}`);
-    } else {
-      showToast("❤️ Job added to your favorites!", "success", `save-${job.id}`);
-    }
-  };
-
-  const isJobSaved = (jobId: string) => savedJobs.some((j) => j.id === jobId);
-
-  const upsertApplication = (
-    job: UnifiedJob,
-    status: ApplicationStatus,
-    notes = ""
-  ) => {
-    const now = new Date().toISOString();
-    setApplications((prev) => {
-      const existing = prev.find((a) => a.jobId === job.id);
-      if (existing) {
-        return prev.map((a) =>
-          a.jobId === job.id
-            ? { ...a, status, notes: notes || a.notes, updatedAt: now }
-            : a
-        );
-      }
-      const record: ApplicationRecord = {
-        id: `app-${job.id}`,
-        jobId: job.id,
-        jobTitle: job.title,
-        company: job.company,
-        location: job.location,
-        applyUrl: job.applyUrl,
-        source: job.source,
-        status,
-        notes,
-        resumeAttached: profile.resumeFileName,
-        appliedAt: now,
-        updatedAt: now,
-      };
-      return [record, ...prev];
-    });
-  };
-
-  const updateApplicationStatus = (
-    id: string,
-    status: ApplicationStatus,
-    notes?: string
-  ) => {
-    setApplications((prev) =>
-      prev.map((a) =>
-        a.id === id
-          ? {
-              ...a,
-              status,
-              notes: notes !== undefined ? notes : a.notes,
-              updatedAt: new Date().toISOString(),
-            }
-          : a
-      )
-    );
-  };
-
-  const removeApplication = (id: string) => {
-    setApplications((prev) => prev.filter((a) => a.id !== id));
-  };
-
-  const updateProfile = (next: UserProfile) => setProfile(next);
-
-  const addAlert = (alert: Omit<JobAlert, "id" | "createdAt">) => {
-    setAlerts((prev) => [
-      {
-        ...alert,
-        id: `alert-${Date.now()}`,
-        createdAt: new Date().toISOString(),
-      },
-      ...prev,
-    ]);
-  };
-
-  const toggleAlert = (id: string) => {
-    setAlerts((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, active: !a.active } : a))
-    );
-  };
-
-  const deleteAlert = (id: string) => {
-    setAlerts((prev) => prev.filter((a) => a.id !== id));
-  };
-
-  const markAllNotificationsRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-  };
-
-  const checkAlertsAgainstJobs = (jobs: UnifiedJob[]) => {
-    if (!alerts.length || !jobs.length) return;
-    setNotifications((prev) => {
-      const existingKeys = new Set(prev.map((n) => `${n.alertId}::${n.jobId}`));
-      const additions: NotificationItem[] = [];
-
-      for (const alert of alerts.filter((a) => a.active)) {
-        const matching = jobs.filter((job) => {
-          if (alert.remoteOnly && !job.isRemote) return false;
-          if (
-            alert.location &&
-            alert.location.toLowerCase() !== "worldwide" &&
-            !job.location.toLowerCase().includes(alert.location.toLowerCase()) &&
-            !job.state.toLowerCase().includes(alert.location.toLowerCase()) &&
-            !job.country.toLowerCase().includes(alert.location.toLowerCase())
-          ) {
-            return false;
-          }
-          const hay = `${job.title} ${job.skills.join(" ")}`.toLowerCase();
-          return alert.keywords.some((kw) => hay.includes(kw.toLowerCase()));
-        });
-
-        for (const job of matching.slice(0, 2)) {
-          const dedupKey = `${alert.id}::${job.id}`;
-          if (!existingKeys.has(dedupKey)) {
-            existingKeys.add(dedupKey);
-            additions.push({
-              id: `notif-${alert.id}-${job.id}`,
-              alertId: alert.id,
-              title: alert.name,
-              message: `${job.title} at ${job.company} (${job.location})`,
-              jobId: job.id,
-              read: false,
-              createdAt: new Date().toISOString(),
-            });
-          }
+  const toggleSaveJob = useCallback(
+    (job: UnifiedJob) => {
+      setSavedJobs((prev) => {
+        const exists = prev.some((j) => j.id === job.id);
+        if (exists) {
+          showToast("Removed from Saved Jobs", "info", `save-${job.id}`);
+          return prev.filter((j) => j.id !== job.id);
         }
-      }
+        showToast("Saved to your opportunities", "success", `save-${job.id}`);
+        return [job, ...prev];
+      });
+    },
+    [showToast]
+  );
 
-      if (additions.length === 0) return prev;
-      return [...additions, ...prev].slice(0, 30);
+  const isJobSaved = useCallback(
+    (jobId: string) => savedJobs.some((j) => j.id === jobId),
+    [savedJobs]
+  );
+
+  const upsertApplication = useCallback(
+    (job: UnifiedJob, status: ApplicationStatus, notes = "") => {
+      const now = new Date().toISOString();
+      setApplications((prev) => {
+        const existing = prev.find((a) => a.jobId === job.id);
+        if (existing) {
+          return prev.map((a) =>
+            a.jobId === job.id
+              ? { ...a, status, notes: notes || a.notes, updatedAt: now }
+              : a
+          );
+        }
+        const record: ApplicationRecord = {
+          id: `app-${job.id}`,
+          jobId: job.id,
+          jobTitle: job.title,
+          company: job.company,
+          location: job.location,
+          applyUrl: job.applyUrl,
+          source: job.source,
+          status,
+          notes,
+          resumeAttached: profile.resumeFileName,
+          appliedAt: now,
+          updatedAt: now,
+        };
+        return [record, ...prev];
+      });
+    },
+    [profile.resumeFileName]
+  );
+
+  const updateApplicationStatus = useCallback(
+    (id: string, status: ApplicationStatus, notes?: string) => {
+      setApplications((prev) =>
+        prev.map((a) =>
+          a.id === id
+            ? {
+                ...a,
+                status,
+                notes: notes !== undefined ? notes : a.notes,
+                updatedAt: new Date().toISOString(),
+              }
+            : a
+        )
+      );
+    },
+    []
+  );
+
+  const removeApplication = useCallback((id: string) => {
+    setApplications((prev) => prev.filter((a) => a.id !== id));
+  }, []);
+
+  const recordRecentlyViewed = useCallback((job: UnifiedJob) => {
+    setRecentlyViewed((prev) => {
+      const filtered = prev.filter((j) => j.id !== job.id);
+      return [job, ...filtered].slice(0, 40);
     });
-  };
+  }, []);
 
-  const logout = async () => {
+  const clearRecentlyViewed = useCallback(() => {
+    setRecentlyViewed([]);
+  }, []);
+
+  const updateProfile = useCallback((next: UserProfile) => setProfile(next), []);
+
+  const logout = useCallback(async () => {
     try {
       await fetch("/api/auth/logout", { method: "POST" });
     } catch {
@@ -382,7 +297,7 @@ export function Providers({
       queryClient.clear();
       window.location.replace("/login");
     }
-  };
+  }, [queryClient]);
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -397,15 +312,11 @@ export function Providers({
           upsertApplication,
           updateApplicationStatus,
           removeApplication,
+          recentlyViewed,
+          recordRecentlyViewed,
+          clearRecentlyViewed,
           profile,
           updateProfile,
-          alerts,
-          addAlert,
-          toggleAlert,
-          deleteAlert,
-          notifications,
-          markAllNotificationsRead,
-          checkAlertsAgainstJobs,
           recentSearches,
           recordSearch,
           hydrated,

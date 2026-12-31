@@ -9,10 +9,10 @@ export function AllJobsClient() {
 
   return (
     <JobExplorer
-      title="Find Developer Jobs"
-      subtitle="Search live Frontend, React.js, Next.js, JavaScript & TypeScript roles across India and global remote markets."
+      title="Find Developer Opportunities"
+      subtitle="Search React, Frontend, Next.js, Web, PHP & Laravel jobs across direct company pages, remote boards, and Gujarat hubs."
       initialQuery={initialQuery}
-      showIndiaLocationFilters
+      showGujaratCities
     />
   );
 }

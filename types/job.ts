@@ -21,6 +21,33 @@ export type SourceCategory =
   | "EXTERNAL SEARCH"
   | "FREELANCE SOURCE";
 
+export type DeveloperCategory =
+  | "react"
+  | "frontend"
+  | "nextjs"
+  | "web"
+  | "php"
+  | "laravel"
+  | "fullstack";
+
+export type OpportunityType = "freelance" | "remote" | "onsite";
+
+export type FreelanceCategory =
+  | "Direct Client Project"
+  | "Company Contract"
+  | "Agency Project"
+  | "Freelance Marketplace";
+
+export type RedistributionPolicy =
+  | "permitted"
+  | "attribution_required"
+  | "external_discovery_only";
+
+export interface JobSourceReference {
+  name: string;
+  url: string;
+}
+
 export interface UnifiedJob {
   id: string;
   externalId?: string;
@@ -35,6 +62,8 @@ export interface UnifiedJob {
   employmentType?: string;
   workMode: WorkMode;
   remoteScope?: RemoteScope;
+  indiaEligibleRemote?: boolean;
+  opportunityType?: OpportunityType;
   experience: string;
   salaryMin: number | null;
   salaryMax: number | null;
@@ -43,6 +72,7 @@ export interface UnifiedJob {
   skills: string[];
   postedAt: string;
   source: string;
+  sourcesList?: JobSourceReference[];
   sourceCategory?: SourceCategory;
   sourceUrl: string;
   applyUrl: string;
@@ -50,7 +80,11 @@ export interface UnifiedJob {
   isVerified: boolean;
   visaSponsorship?: boolean;
   isDirectCompany?: boolean;
+  categories?: DeveloperCategory[];
+  freelanceCategory?: FreelanceCategory;
+  projectDuration?: string | null;
   lastVerifiedAt?: string;
+  lastCheckedAt?: string;
   status?: "active" | "unverified" | "expired" | "removed" | "application_unavailable";
 }
 
@@ -58,20 +92,27 @@ export interface FreelanceProject {
   id: string;
   title: string;
   clientName?: string;
+  company?: string;
+  category: FreelanceCategory;
   budgetMin: number | null;
   budgetMax: number | null;
   currency: string;
-  budgetType: "Fixed" | "Hourly";
+  budgetType: "Fixed" | "Hourly" | "Contract" | "Not disclosed";
   skills: string[];
   description: string;
   country: string;
+  location?: string;
+  workMode?: WorkMode;
   postedAt: string;
   source: string;
+  sourceUrl?: string;
   projectUrl: string;
   applyUrl: string;
-  duration?: string;
+  duration?: string | null;
   experienceLevel?: string;
   bidCount?: number | null;
+  isMarketplace?: boolean;
+  lastCheckedAt?: string;
 }
 
 export interface CompanyEntry {
@@ -79,11 +120,12 @@ export interface CompanyEntry {
   name: string;
   industry: string;
   headquarters: string;
+  area?: string;
   indiaHubs: string[];
   isGujaratBased?: boolean;
   website: string;
   careersUrl: string;
-  atsType?: "greenhouse" | "lever" | "ashby" | "smartrecruiters" | "none";
+  atsType?: "greenhouse" | "lever" | "ashby" | "smartrecruiters" | "workable" | "none";
   atsToken?: string;
   description: string;
   techStack: string[];
@@ -93,12 +135,29 @@ export interface CompanyEntry {
 export interface ApiSourceStatus {
   id: string;
   name: string;
-  category?: "International & Remote API" | "Direct Company ATS" | "Authorized Job Feed" | "Freelance API";
+  category?:
+    | "Remote & Global API"
+    | "Direct Company ATS"
+    | "Official Career Pages"
+    | "Authorized Job Feed"
+    | "External Discovery Only";
   apiUrl?: string;
-  pricing?: "Free" | "Free Tier / Paid" | "Public ATS";
+  pricing?: "Free" | "Free Tier / Paid" | "Public ATS" | "External Link";
   keyRequired?: boolean;
+  accessRequirements?: string;
+  freeUsageLimits?: string;
+  attributionRequirements?: string;
+  redistributionPolicy?: RedistributionPolicy;
+  refreshFrequency?: string;
+  externalDiscoveryUrl?: string;
   enabled?: boolean;
-  status: "healthy" | "degraded" | "unconfigured" | "error" | "disabled";
+  status:
+    | "healthy"
+    | "degraded"
+    | "unconfigured"
+    | "error"
+    | "disabled"
+    | "restricted_external_only";
   jobCount: number;
   lastSyncedAt: string;
   lastSuccessfulFetch?: string | null;

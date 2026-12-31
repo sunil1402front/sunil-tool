@@ -12,8 +12,8 @@ export async function proxy(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.delete(AUTH_ROUTE_HEADER);
 
-  // Auth endpoints manage login/logout/session status directly.
-  if (pathname.startsWith("/api/auth/")) {
+  // Auth and cron refresh endpoints manage their own authorization directly.
+  if (pathname.startsWith("/api/auth/") || pathname === "/api/cron/refresh") {
     return NextResponse.next({
       request: { headers: requestHeaders },
     });

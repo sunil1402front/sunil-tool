@@ -1,20 +1,29 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireApiSession } from "@/lib/auth/server";
+import {
+  classifyOpportunityType,
+  matchesDeveloperCategory,
+} from "@/lib/adapters/helpers";
 import { computeDashboardStats, syncAllJobs } from "@/lib/jobs-sync";
 import {
   parseSearchQuery,
   scoreGujaratFirstRelevance,
+  scoreOpportunityPriority,
 } from "@/lib/job-sources/search/query-engine";
 import {
   matchesCityFilter,
   matchesStateFilter,
 } from "@/lib/job-sources/search/location-matcher";
-import { UnifiedJob } from "@/types/job";
+import { DeveloperCategory, UnifiedJob } from "@/types/job";
 
 const querySchema = z.object({
   q: z.string().optional(),
-  keywords: z.string().optional(), // comma-separated multi-keywords
+  keywords: z.string().optional(),
+  category: z
+    .enum(["all", "react", "frontend", "nextjs", "web", "php", "laravel", "fullstack"])
+    .optional(),
+  opportunityType: z.enum(["all", "freelance", "remote", "onsite"]).optional(),
   tech: z.string().optional(),
   country: z.string().optional(),
   state: z.string().optional(),
@@ -26,13 +35,15 @@ const querySchema = z.object({
   source: z.string().optional(),
   currency: z.string().optional(),
   salaryMin: z.coerce.number().optional(),
+  salaryRange: z.enum(["all", "disclosed", "entry", "mid", "senior"]).optional(),
   datePosted: z.enum(["all", "24h", "7d", "30d"]).optional(),
   remoteOnly: z.string().optional(),
+  onsiteOnly: z.string().optional(),
+  indiaEligibleOnly: z.string().optional(),
   worldwideRemote: z.string().optional(),
-  visaSponsorship: z.string().optional(),
   directCompany: z.string().optional(),
   sort: z
-    .enum(["latest", "oldest", "salary_high", "salary_low", "relevant"])
+    .enum(["priority", "latest", "oldest", "salary_high", "salary_low", "relevant"])
     .optional(),
   page: z.coerce.number().min(1).default(1),
   limit: z.coerce.number().min(1).max(100).default(24),
@@ -46,6 +57,23 @@ function matchesDateFilter(postedAt: string, filter?: string): boolean {
   if (filter === "24h") return now - ts <= 24 * 60 * 60 * 1000;
   if (filter === "7d") return now - ts <= 7 * 24 * 60 * 60 * 1000;
   if (filter === "30d") return now - ts <= 30 * 24 * 60 * 60 * 1000;
+  return true;
+}
+
+function matchesSalaryRange(job: UnifiedJob, range?: string): boolean {
+  if (!range || range === "all") return true;
+  if (range === "disclosed") return job.salaryMin != null || job.salaryMax != null;
+  const val = job.salaryMax ?? job.salaryMin;
+  if (val == null) return false;
+  if (job.currency === "INR") {
+    if (range === "entry") return val <= 600000;
+    if (range === "mid") return val > 600000 && val <= 1500000;
+    if (range === "senior") return val > 1500000;
+  } else {
+    if (range === "entry") return val <= 60000;
+    if (range === "mid") return val > 60000 && val <= 120000;
+    if (range === "senior") return val > 120000;
+  }
   return true;
 }
 
@@ -66,9 +94,24 @@ export async function GET(req: NextRequest) {
     const params = parsed.data;
     const { jobs, sources, lastSyncedAt } = await syncAllJobs();
 
-    // Never show expired jobs as active
-    let filtered = jobs.filter((j) => j.status !== "expired");
+    // Never show expired or unverified listings as active jobs
+    let filtered = jobs.filter(
+      (j) => j.status !== "expired" && j.status !== "unverified"
+    );
     const scoreMap = new Map<string, number>();
+
+    if (params.opportunityType && params.opportunityType !== "all") {
+      filtered = filtered.filter(
+        (j) =>
+          (j.opportunityType || classifyOpportunityType(j)) ===
+          params.opportunityType
+      );
+    }
+
+    if (params.category && params.category !== "all") {
+      const cat = params.category as DeveloperCategory;
+      filtered = filtered.filter((j) => matchesDeveloperCategory(j, cat));
+    }
 
     if (params.q) {
       const parsedQuery = parseSearchQuery(params.q);
@@ -150,7 +193,11 @@ export async function GET(req: NextRequest) {
 
     if (params.source && params.source !== "all") {
       const src = params.source.toLowerCase();
-      filtered = filtered.filter((j) => j.source.toLowerCase().includes(src));
+      filtered = filtered.filter(
+        (j) =>
+          j.source.toLowerCase().includes(src) ||
+          (j.sourcesList || []).some((ref) => ref.name.toLowerCase().includes(src))
+      );
     }
 
     if (params.currency && params.currency !== "all") {
@@ -165,6 +212,10 @@ export async function GET(req: NextRequest) {
       );
     }
 
+    if (params.salaryRange && params.salaryRange !== "all") {
+      filtered = filtered.filter((j) => matchesSalaryRange(j, params.salaryRange));
+    }
+
     if (params.datePosted && params.datePosted !== "all") {
       filtered = filtered.filter((j) =>
         matchesDateFilter(j.postedAt, params.datePosted)
@@ -172,30 +223,34 @@ export async function GET(req: NextRequest) {
     }
 
     if (params.remoteOnly === "true") {
-      filtered = filtered.filter((j) => j.isRemote || j.workMode === "Remote");
-    }
-
-    if (params.worldwideRemote === "true") {
       filtered = filtered.filter(
         (j) =>
-          j.isRemote &&
-          (j.remoteScope === "Worldwide" ||
-            j.country === "Worldwide" ||
-            j.country === "India")
+          (j.isRemote || j.workMode === "Remote") &&
+          (j.opportunityType || classifyOpportunityType(j)) !== "freelance"
       );
     }
 
-    if (params.visaSponsorship === "true") {
-      filtered = filtered.filter((j) => Boolean(j.visaSponsorship));
+    if (params.onsiteOnly === "true") {
+      filtered = filtered.filter(
+        (j) => !j.isRemote && (j.workMode === "On-site" || j.workMode === "Hybrid")
+      );
+    }
+
+    if (params.indiaEligibleOnly === "true" || params.worldwideRemote === "true") {
+      filtered = filtered.filter((j) => Boolean(j.indiaEligibleRemote));
     }
 
     if (params.directCompany === "true") {
       filtered = filtered.filter((j) => Boolean(j.isDirectCompany));
     }
 
-    // Sorting
-    const sort = params.sort || "latest";
+    const sort = params.sort || "priority";
     const sorters: Record<string, (a: UnifiedJob, b: UnifiedJob) => number> = {
+      priority: (a, b) => {
+        const diff = scoreOpportunityPriority(b) - scoreOpportunityPriority(a);
+        if (diff !== 0) return diff;
+        return new Date(b.postedAt).getTime() - new Date(a.postedAt).getTime();
+      },
       latest: (a, b) =>
         new Date(b.postedAt).getTime() - new Date(a.postedAt).getTime(),
       oldest: (a, b) =>
@@ -209,9 +264,9 @@ export async function GET(req: NextRequest) {
         const sa = scoreMap.get(a.id) ?? 0;
         const sb = scoreMap.get(b.id) ?? 0;
         if (sb !== sa) return sb - sa;
-        const aDirect = a.isDirectCompany ? 1 : 0;
-        const bDirect = b.isDirectCompany ? 1 : 0;
-        if (bDirect !== aDirect) return bDirect - aDirect;
+        const pa = scoreOpportunityPriority(a);
+        const pb = scoreOpportunityPriority(b);
+        if (pb !== pa) return pb - pa;
         return new Date(b.postedAt).getTime() - new Date(a.postedAt).getTime();
       },
     };
